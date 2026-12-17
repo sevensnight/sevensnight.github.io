@@ -90,32 +90,28 @@ const iconSrc = rawIcon?.match(/^(http|https|\/\/)/)
 <div id="navbar" class="z-50 onload-animation group" data-transparent-mode={navbarTransparentMode} data-is-home={isHomePage}>
     <div class="absolute h-8 left-0 right-0 -top-8 bg-[var(--card-bg)] transition"></div> <!-- used for onload animation -->
     <div class:list={[className, "!overflow-visible max-w-[var(--layout-page-width)] h-[4.5rem] mx-auto flex items-center justify-between px-4"]}>
-        <a href={url('/')} class="btn-plain scale-animation rounded-lg h-[2.5rem] md:h-[3.25rem] md:[.enable-banner_&]:h-[2.5rem] md:[.enable-banner_&]:group-[.scrolled]:h-[3.25rem] px-5 font-bold active:scale-95 shrink-0 transition-all duration-300">
-            <div class="flex flex-row items-center text-md">
-				{/* 使用navbarTitle配置或默认配置 */}
-                {siteConfig.navbarTitle ? (
-                    siteConfig.navbarTitle.mode === "logo" ? (
-                        <img src={logoSrc} alt={siteConfig.navbarTitle.text} class="h-[2.5rem] md:h-[3.25rem] md:[.enable-banner_&]:h-[2.5rem] md:[.enable-banner_&]:group-[.scrolled]:h-[3.25rem] max-w-full object-contain transition-all duration-300" loading="lazy" />
+        {siteConfig.navbarTitle?.mode === "logo" && logoSrc ? (
+            <a href={url("/")} class="navbar-brand">
+                <img src={logoSrc} alt={siteConfig.navbarTitle.text || siteConfig.title} />
+            </a>
+        ) : (
+            <a href={url("/")} class="btn-plain scale-animation rounded-lg h-[2.5rem] md:h-[3.25rem] md:[.enable-banner_&]:h-[2.5rem] md:[.enable-banner_&]:group-[.scrolled]:h-[3.25rem] px-5 font-bold active:scale-95 shrink-0 transition-all duration-300">
+                <div class="flex flex-row items-center text-md">
+                    {iconSrc ? (
+                        <img src={iconSrc} alt="" class="h-[1.75rem] w-[1.75rem] mr-2 object-contain" loading="lazy" />
                     ) : (
-                        <>
-                            <img src={iconSrc} alt="" class="h-[1.75rem] w-[1.75rem] mr-2 object-contain" loading="lazy" />
-                            <span class="dark:text-white text-black">{siteConfig.navbarTitle.text}</span>
-                        </>
-                    )
-                ) : (
-                    <>
                         <Icon name="material-symbols:home-pin-outline" class="text-[1.75rem] mr-2" />
-                        <span class="dark:text-white text-black">{siteConfig.title}</span>
-                    </>
-                )}
-            </div>
-        </a>
+                    )}
+                    <span class="dark:text-white text-black">{siteConfig.navbarTitle?.text || siteConfig.title}</span>
+                </div>
+            </a>
+        )}
         <div id="navbar-links-container" class="hidden md:flex items-center space-x-1 transition-opacity duration-300">
             {links.map((l) => {
                 return <DropdownMenu link={l} />;
             })}
         </div>
-        <div class="flex items-center gap-1">
+        <div class="flex shrink-0 items-center gap-1 max-[400px]:gap-0">
             <div id="search-container">
                 <Search client:only="svelte"></Search>
             </div>
@@ -133,6 +129,57 @@ const iconSrc = rawIcon?.match(/^(http|https|\/\/)/)
         <SettingsPanel client:only="svelte"></SettingsPanel>
     </div>
 </div>
+
+<style>
+    .navbar-brand {
+        position: relative;
+        flex: 0 1 11.5rem;
+        min-width: 0;
+        height: max(44px, 3rem);
+        margin-inline-end: 0.5rem;
+        /* 避免全局 outline-color 动画让键盘焦点先闪出黑框。 */
+        transition: none;
+    }
+
+    .navbar-brand img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: drop-shadow(0 1px 1.5px rgb(23 37 81 / 24%));
+    }
+
+    /* 明暗横幅上都能看到焦点。强制颜色模式使用系统轮廓。 */
+    .navbar-brand:focus-visible {
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+    }
+
+    .navbar-brand:focus-visible::after {
+        content: "";
+        position: absolute;
+        inset: auto 4% -3px;
+        height: 3px;
+        border-radius: 3px;
+        background: #2356b8;
+        box-shadow: 0 0 0 2px white;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .navbar-brand img {
+            transition: transform 180ms ease-out;
+        }
+
+        @media (hover: hover) {
+            .navbar-brand:hover img {
+                transform: translateY(-2px);
+            }
+        }
+
+        .navbar-brand:active img {
+            transform: scale(0.97);
+        }
+    }
+</style>
 
 <script>
 	const searchContainer = document.getElementById("search-container");

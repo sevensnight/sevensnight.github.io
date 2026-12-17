@@ -38,8 +38,8 @@ export const siteConfig: SiteConfig = {
 		text: "SevensNight",
 		// 顶栏标题图标路径，默认使用 public/assets/home/home.webp
 		icon: "assets/home/home.webp",
-		// 网站Logo图片路径
-		logo: "assets/home/default-logo.png",
+		// 导航栏字标，旧版贴纸保留在 assets/home/default-logo.png
+		logo: "assets/home/sevensnight.svg",
 	},
 
 	// 旧版页面自动缩放配置。默认关闭，页面尺寸优先交由响应式布局处理。
@@ -216,12 +216,10 @@ export const siteConfig: SiteConfig = {
 	showCoverInContent: false, // 在文章内容页显示文章封面
 	generateOgImages: false, // 启用生成OpenGraph图片功能,注意开启后要渲染很长时间，不建议本地调试的时候开启
 	favicon: [
-		// 留空以使用默认 favicon
-		// {
-		//   src: '/favicon/icon.png',    // 图标文件路径
-		//   theme: 'light',              // 可选，指定主题 'light' | 'dark'
-		//   sizes: '32x32',              // 可选，图标大小
-		// }
+		// 深浅模式共用头像。更换头像后运行 node build_blog_icons.mjs 同步生成。
+		{ src: "/favicon/avatar-64.png", sizes: "64x64" },
+		{ src: "/favicon/avatar-32.png", sizes: "32x32" },
+		{ src: "/favicon/avatar-16.png", sizes: "16x16" },
 	],
 
 	showLastModified: false, // 控制"上次编辑"卡片显示的开关
