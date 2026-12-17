@@ -3,6 +3,8 @@ dist/
 
 # generated types
 .astro/
+demo
+plans
 
 # dependencies
 node_modules/
@@ -21,6 +23,12 @@ pnpm-debug.log*
 /content/
 *.backup
 
+# config overrides synced from the content repository
+/src/config/overrides/
+
+# output of `pnpm export-config`
+/overrides-export/
+
 # Large zip files
 *.zip
 
@@ -36,6 +44,7 @@ yarn.lock
 # ide
 .idea
 *.iml
+.claude
 
 cache/
 fuwari/
@@ -47,3 +56,12 @@ src/data/bangumi-data.json
 
 # Bilibili generated data
 src/data/bilibili-data.json
+
+# Lighthouse CI
+.lighthouseci/
+
+# Live2D editor source files
+*.psd
+*.psd~
+*.cmo3
+*.vtube.json

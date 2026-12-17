@@ -7,76 +7,99 @@ interface Props {
 
 const config = {
 	...commentConfig.twikoo,
-	el: "#tcomment",
 	path: Astro.props.path,
 };
 ---
 
-<div id="tcomment"></div>
-<script is:inline src="/scroll-protection.js"></script>
-<script is:inline src="/assets/js/twikoo.all.min.js"></script>
-<script is:inline define:vars={{ config }}>
-  // 获取当前页面路径
-  function getCurrentPath() {
-    const pathname = window.location.pathname;
-    return pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
-  }
-  
-  // 动态创建配置对象
-  function createTwikooConfig() {
-    return {
-      ...config,
-      path: getCurrentPath(),
-      el: '#tcomment'
-    };
-  }
-  
-  // 初始化 Twikoo
-  function initTwikoo() {
-    if (typeof twikoo !== 'undefined') {
-      const commentEl = document.getElementById('tcomment');
-      if (commentEl) {
-        commentEl.innerHTML = '';
-        
-        const dynamicConfig = createTwikooConfig();
-        console.log('[Twikoo] 初始化配置:', dynamicConfig);
-        
-        twikoo.init(dynamicConfig).then(() => {
-          console.log('[Twikoo] 初始化完成');
-        }).catch((error) => {
-          console.error('[Twikoo] 初始化失败:', error);
-        });
-      }
-    } else {
-      // 如果 Twikoo 未加载，稍后重试
-      setTimeout(initTwikoo, 500);
-    }
-  }
-  
-  // 页面加载时初始化
-  document.addEventListener('DOMContentLoaded', initTwikoo);
-  
-  // Swup 页面切换后重新初始化
-  if (window.swup && window.swup.hooks) {
-    window.swup.hooks.on('content:replace', function() {
-      setTimeout(initTwikoo, 200);
-    });
-  } else {
-    document.addEventListener('swup:enable', function() {
-      if (window.swup && window.swup.hooks) {
-        window.swup.hooks.on('content:replace', function() {
-          setTimeout(initTwikoo, 200);
-        });
-      }
-    });
-  }
-  
-  // 自定义事件监听
-  document.addEventListener('mizuki:page:loaded', function() {
-    const commentEl = document.getElementById('tcomment');
-    if (commentEl) {
-      console.log('[Twikoo] 通过自定义事件重新初始化');
-      initTwikoo();
-    }
-  });
+<mizuki-twikoo
+	id="twikoo-container"
+	class="twikoo-container"
+	data-config={JSON.stringify(config)}
+>
+	<div id="tcomment"></div>
+</mizuki-twikoo>
+
+<script is:inline>
+	(() => {
+		if (customElements.get("mizuki-twikoo")) return;
+
+		// 在 Swup 切页时共享同一次加载，失败后允许下一页重试。
+		let loading;
+		function loadTwikoo() {
+			if (window.twikoo?.init) return window.twikoo;
+			if (loading) return loading;
+
+			const script = document.createElement("script");
+			script.src = "/assets/js/twikoo.all.min.js";
+			script.async = true;
+			script.setAttribute("data-swup-ignore-script", "");
+			loading = new Promise((resolve, reject) => {
+				script.onload = () => {
+					if (window.twikoo?.init) resolve(window.twikoo);
+					else reject(new Error("Twikoo API unavailable"));
+				};
+				script.onerror = () => reject(new Error("Failed to load Twikoo"));
+				// 避开 Swup 替换的 main 和 head。
+				document.body.appendChild(script);
+			}).catch((error) => {
+				script.remove();
+				loading = null;
+				throw error;
+			});
+			return loading;
+		}
+
+		class MizukiTwikoo extends HTMLElement {
+			connectedCallback() {
+				if (this.mounted) return;
+				const observer = new IntersectionObserver(
+					(entries) => {
+						if (
+							this.observer !== observer ||
+							!entries.some((entry) => entry.isIntersecting)
+						) return;
+						observer.disconnect();
+						this.observer = null;
+						this.mountComments();
+					},
+					{ rootMargin: "200px" },
+				);
+				this.observer = observer;
+				observer.observe(this);
+			}
+
+			disconnectedCallback() {
+				this.observer?.disconnect();
+				this.observer = null;
+			}
+
+			async mountComments() {
+				try {
+					const api = await loadTwikoo();
+					// 加载期间可能已切换页面，只挂载到本实例的节点。
+					const el = this.querySelector("#tcomment");
+					if (!this.isConnected || !el || this.mounted) return;
+
+					const config = JSON.parse(this.dataset.config);
+					const pathname = window.location.pathname || config.path;
+					const path = pathname.length > 1
+						? pathname.replace(/\/$/, "")
+						: pathname;
+					this.mounted = true;
+					await api.init({ ...config, path, el });
+				} catch (error) {
+					console.error("[Twikoo] 初始化失败:", error);
+				}
+			}
+		}
+
+		customElements.define("mizuki-twikoo", MizukiTwikoo);
+	})();
 </script>
+
+<style>
+	.twikoo-container {
+		display: block;
+		min-height: 200px;
+	}
+</style>

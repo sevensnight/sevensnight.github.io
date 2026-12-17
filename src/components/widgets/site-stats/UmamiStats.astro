@@ -1,0 +1,29 @@
+<script>
+	import { getSiteStats } from "../../../utils/umami-stats";
+
+	async function updateStats() {
+		if (!document.querySelector('[data-stat-id="page-views"]')) return;
+		try {
+			const stats = await getSiteStats();
+			const values = {
+				"page-views": stats.pageviews,
+				visitors: stats.visitors,
+				visits: stats.visits,
+			};
+			for (const [id, count] of Object.entries(values)) {
+				for (const el of document.querySelectorAll(`[data-stat-id="${id}"]`)) {
+					el.textContent = count.toLocaleString();
+				}
+			}
+			for (const el of document.querySelectorAll(".umami-stats-container")) {
+				el.classList.remove("hidden");
+			}
+		} catch {
+			// 统计服务不可达时保留占位符或上次结果，避免把请求失败误报为零。
+		}
+	}
+
+	// Astro 对组件脚本去重。侧栏位于 Swup 替换的 main 之外，需要主动刷新。
+	updateStats();
+	document.addEventListener("swup:page:view", updateStats);
+</script>

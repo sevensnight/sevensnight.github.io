@@ -1,0 +1,162 @@
+---
+import { render } from "astro:content";
+import { Icon } from "astro-icon/components";
+
+import { siteConfig } from "../../../config";
+import I18nKey from "../../../i18n/i18nKey";
+import { i18n } from "../../../i18n/translation";
+import {
+	getCategoryList,
+	getSortedPosts,
+	getTagList,
+} from "../../../utils/content-utils";
+import { formatDateToYYYYMMDD } from "../../../utils/date-utils";
+import WidgetLayout from "../common/WidgetLayout.astro";
+import UmamiStats from "./UmamiStats.astro";
+
+interface Props {
+	class?: string;
+	style?: string;
+}
+
+const { class: className, style } = Astro.props;
+const [posts, categories, tags] = await Promise.all([
+	getSortedPosts(),
+	getCategoryList(),
+	getTagList(),
+]);
+
+// 直接复用文章卡片和详情页的 remark 结果，仅在 MDX 等延迟渲染场景回退到 render。
+let totalWords = 0;
+let lastPostDate = "";
+for (const post of posts) {
+	const { published, updated, _publishedDateOnly, _updatedDateOnly } = post.data;
+	const frontmatter = post.rendered?.metadata?.frontmatter as { words?: number } | undefined;
+	const words = frontmatter?.words ??
+		(await render(post)).remarkPluginFrontmatter.words;
+	if (typeof words === "number") totalWords += words;
+
+	const publishedDay = formatDateToYYYYMMDD(published, _publishedDateOnly);
+	const updatedDay = updated ? formatDateToYYYYMMDD(updated, _updatedDateOnly) : "";
+	if (publishedDay > lastPostDate) lastPostDate = publishedDay;
+	if (updatedDay > lastPostDate) lastPostDate = updatedDay;
+}
+
+const stats = [
+	{
+		icon: "material-symbols:article-outline",
+		label: i18n(I18nKey.siteStatsPostCount),
+		value: posts.length,
+	},
+	{
+		icon: "material-symbols:folder-outline",
+		label: i18n(I18nKey.siteStatsCategoryCount),
+		value: categories.length,
+	},
+	{
+		icon: "material-symbols:label-outline",
+		label: i18n(I18nKey.siteStatsTagCount),
+		value: tags.length,
+	},
+	{
+		icon: "material-symbols:text-ad-outline-rounded",
+		label: i18n(I18nKey.siteStatsTotalWords),
+		value: totalWords.toLocaleString(),
+	},
+	{
+		icon: "material-symbols:visibility-outline-rounded",
+		label: i18n(I18nKey.siteStatsPageViews),
+		value: "—",
+		id: "page-views",
+	},
+	{
+		icon: "material-symbols:group-outline",
+		label: i18n(I18nKey.siteStatsVisitors),
+		value: "—",
+		id: "visitors",
+	},
+	{
+		icon: "material-symbols:calendar-clock-outline",
+		label: i18n(I18nKey.siteStatsRunningDays),
+		value: "—",
+		suffix: i18n(I18nKey.siteStatsDays).replace("{days}", ""),
+		id: "running-days",
+	},
+	{
+		icon: "material-symbols:ecg-heart-outline",
+		label: i18n(I18nKey.siteStatsLastUpdate),
+		value: "—",
+		suffix: i18n(I18nKey.siteStatsDaysAgo).replace("{days}", ""),
+		id: "last-update",
+	},
+];
+---
+
+<WidgetLayout
+	name={i18n(I18nKey.siteStats)}
+	id="site-stats"
+	class={className}
+	style={style}
+>
+	<div
+		class="flex flex-col gap-1"
+		data-site-start-date={siteConfig.siteStartDate || "2025-01-01"}
+		data-last-post-date={lastPostDate}
+		data-time-zone={siteConfig.timeZone}
+	>
+		{
+			stats.map((stat) => (
+				<div class="flex items-center justify-between px-2 py-2">
+					<div class="flex items-center gap-2.5 flex-1 min-w-0">
+						<div class="text-(--primary) text-xl shrink-0">
+							<Icon name={stat.icon} />
+						</div>
+						<span class="text-neutral-700 dark:text-neutral-300 font-medium text-sm wrap-break-word leading-tight">
+							{stat.label}
+						</span>
+					</div>
+					<div class="flex items-center ml-3 shrink-0">
+						<span
+							class="text-base font-bold text-neutral-900 dark:text-neutral-100"
+							data-stat-id={stat.id}
+						>
+							{stat.value}
+						</span>
+						{stat.suffix && (
+							<span class="text-sm text-neutral-500 dark:text-neutral-400 ml-1">
+								{stat.suffix}
+							</span>
+						)}
+					</div>
+				</div>
+			))
+		}
+	</div>
+</WidgetLayout>
+
+<UmamiStats />
+
+<script>
+	import { formatPostDateInTimeZone } from "../../../utils/post-date-utils";
+
+	function updateDates() {
+		for (const widget of document.querySelectorAll<HTMLElement>("[data-site-start-date]")) {
+			const { siteStartDate, lastPostDate, timeZone } = widget.dataset;
+			if (!timeZone) continue;
+			// 先取站点时区的日历日期，再计算日差，避免跨午夜和夏令时偏移。
+			const today = Date.parse(formatPostDateInTimeZone(new Date(), timeZone));
+			function displayDays(id: string, date?: string, inclusive = false) {
+				const el = widget.querySelector(`[data-stat-id="${id}"]`);
+				if (!el || !date || !Number.isFinite(Date.parse(date))) return;
+				const days = (today - Date.parse(date)) / 86_400_000;
+				el.textContent = String(Math.max(0, days + (inclusive ? 1 : 0)));
+			}
+			displayDays("running-days", siteStartDate, true);
+			displayDays("last-update", lastPostDate);
+		}
+	}
+
+	updateDates();
+	document.addEventListener("swup:page:view", updateDates);
+	window.setInterval(updateDates, 60_000);
+</script>
