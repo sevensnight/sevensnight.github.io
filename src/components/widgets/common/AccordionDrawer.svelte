@@ -31,6 +31,10 @@ const { show, class: className = "", children }: Props = $props();
 		opacity: 1;
 	}
 
+	@media (prefers-reduced-motion: reduce) {
+		.accordion-drawer { transition: none; }
+	}
+
 	.accordion-inner {
 		overflow: hidden;
 		min-height: 0;

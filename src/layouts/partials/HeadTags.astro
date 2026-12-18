@@ -21,6 +21,8 @@ interface Props {
 	// SEO
 	title: string;
 	description?: string;
+	canonicalUrl?: string;
+	noIndex?: boolean;
 
 	// Open Graph
 	ogImageUrl?: string;
@@ -33,6 +35,8 @@ interface Props {
 const {
 	title,
 	description,
+	canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? siteConfig.siteURL).href,
+	noIndex = false,
 	ogImageUrl,
 	setOGTypeArticle = false,
 	configHue,
@@ -48,6 +52,8 @@ const favicons: Favicon[] =
 
 <!-- SEO Meta Tags -->
 <title>{title}</title>
+<link rel="canonical" href={canonicalUrl} />
+{noIndex && <meta name="robots" content="noindex, follow" />}
 <meta name="description" content={description || title} />
 {
 	keywords && keywords.length > 0 && (
@@ -58,12 +64,10 @@ const favicons: Favicon[] =
 
 <!-- Open Graph Tags -->
 <meta property="og:site_name" content={siteConfig.title} />
-<meta property="og:url" content={Astro.url} />
+<meta property="og:url" content={canonicalUrl} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description || title} />
 {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
-{ogImageUrl && <meta property="og:image:width" content="1200" />}
-{ogImageUrl && <meta property="og:image:height" content="630" />}
 {
 	setOGTypeArticle ? (
 		<meta property="og:type" content="article" />
@@ -74,7 +78,7 @@ const favicons: Favicon[] =
 
 <!-- Twitter Card Tags -->
 <meta name="twitter:card" content="summary_large_image" />
-<meta property="twitter:url" content={Astro.url} />
+<meta property="twitter:url" content={canonicalUrl} />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description || title} />
 {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}

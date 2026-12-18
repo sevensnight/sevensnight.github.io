@@ -62,7 +62,10 @@ function handleVolumeEnd() {
 }
 
 function handleVolumeKeyDown(event: KeyboardEvent) {
-	if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+	if (event.key === "Home" || event.key === "End") {
+		event.preventDefault();
+		onSetVolume(event.key === "Home" ? 0 : 1);
+	} else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
 		event.preventDefault();
 		onSetVolume(Math.max(0, volume - 0.05));
 	} else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
@@ -77,10 +80,20 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 
 <div class="flex flex-col min-w-0 flex-1 overflow-hidden">
 	<div class="title-row">
-		<span class="title-text truncate">{currentSong.title}</span>
+		{#if currentSong.officialUrl}
+			<a class="title-text song-link" href={currentSong.officialUrl}
+				title={"在网易云音乐打开《" + currentSong.title + "》"}
+				aria-label={"在网易云音乐打开《" + currentSong.title + "》"}
+				target="_blank" rel="noopener noreferrer" data-no-swup>
+				<span class="truncate">{currentSong.title}</span>
+				<Icon icon="material-symbols:open-in-new-rounded" aria-hidden="true" />
+			</a>
+		{:else}
+			<span class="title-text truncate" title={currentSong.title}>{currentSong.title}</span>
+		{/if}
 	</div>
 	<div class="artist-row">
-		<span class="artist-text truncate">{currentSong.artist}</span>
+		<span class="artist-text truncate" title={currentSong.artist}>{currentSong.artist}</span>
 	</div>
 	<div class="meta-row">
 		<div class="time-label">
@@ -94,7 +107,8 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 				type="button"
 				class="volume-btn"
 				onclick={onToggleMute}
-				aria-label="Toggle volume"
+				aria-label={isMuted ? "恢复音量" : "静音"}
+				title={isMuted ? "恢复音量" : "静音"}
 			>
 				<Icon
 					icon={isMuted || volume === 0
@@ -113,7 +127,8 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 				onkeydown={handleVolumeKeyDown}
 				role="slider"
 				tabindex="0"
-				aria-label="Volume"
+				aria-label="音量"
+				aria-valuetext={Math.round(volumePercent) + "%"}
 				aria-valuemin="0"
 				aria-valuemax="100"
 				aria-valuenow={volumePercent}
@@ -133,6 +148,7 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 	}
 
 	.title-text {
+		display: block;
 		font-weight: 600;
 		color: var(--content-main);
 		line-height: 1.1;
@@ -140,6 +156,26 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 
 	:global(.dark) .title-text {
 		color: rgb(245 245 245);
+	}
+
+	.song-link {
+		display: inline-flex;
+		align-items: center;
+		gap: .3em;
+		max-width: 100%;
+		vertical-align: middle;
+	}
+
+	.song-link :global(svg) {
+		flex: none;
+		width: .96em;
+		height: .96em;
+		color: var(--content-meta);
+	}
+
+	.song-link:is(:hover, :focus-visible),
+	.song-link:is(:hover, :focus-visible) :global(svg) {
+		color: var(--primary);
 	}
 
 	.artist-text {
@@ -200,6 +236,7 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 	}
 
 	.volume-slider {
+		touch-action: none;
 		position: relative;
 		width: 4rem;
 		height: 0.25rem;
@@ -209,7 +246,7 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 			var(--btn-regular-bg) 80%,
 			var(--content-meta) 20%
 		);
-		overflow: hidden;
+		overflow: visible;
 		cursor: pointer;
 		flex-shrink: 0;
 		transition: height 150ms ease;
@@ -218,6 +255,12 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 	.volume-slider:hover,
 	.volume-slider:focus-visible {
 		height: 0.375rem;
+	}
+
+	.volume-slider::before {
+		content: "";
+		position: absolute;
+		inset: -.7rem 0;
 	}
 
 	.volume-fill {

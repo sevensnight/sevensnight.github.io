@@ -33,6 +33,10 @@ const { song, isCurrent, isPlaying, onclick }: Props = $props();
 	<div class="cover-shell">
 		<img
 			src={resolveAssetUrl(song.cover || DEFAULT_COVER_URL)}
+			onerror={(event) => {
+				const image = event.currentTarget;
+				if (image.getAttribute("src") !== DEFAULT_COVER_URL) image.src = DEFAULT_COVER_URL;
+			}}
 			alt={song.title}
 			loading="lazy"
 			class="item-cover"

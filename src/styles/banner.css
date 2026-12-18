@@ -319,7 +319,7 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
   overflow: hidden !important;
 }
 
-#banner-wrapper:has(#banner-carousel) {
+#banner-wrapper[data-carousel] {
   touch-action: pan-y pinch-zoom;
 }
 
@@ -335,13 +335,13 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
 }
 
 .banner-paused .banner-kb,
-.banner-offscreen .waves > .parallax use {
+.banner-offscreen .wave-layer {
   animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   #banner-wrapper :is(.banner-title, .banner-subtitle, .page-overlay-title, .page-overlay-meta),
-  #banner-wrapper .waves > .parallax use {
+  #banner-wrapper .wave-layer {
     animation: none !important;
     will-change: auto !important;
   }
@@ -451,17 +451,13 @@ html.is-page-transitioning .banner-text-overlay {
 	display: none !important;
 }
 
-html.is-page-transitioning #header-waves {
-	contain: layout style paint;
-}
-
 /* ==========================================================================
    移动端图片优化
    ========================================================================== */
 @media (width < 1280px) {
   /* 移动端 banner 加载动画优化 */
   .onload-animation-fade-in {
-    animation: mobile-fade-in 0.8s ease-out forwards !important;
+    animation: mobile-fade-in 0.8s ease-out backwards !important;
   }
 }
 
@@ -505,7 +501,6 @@ html.is-page-transitioning #header-waves {
   /* 手机端非首页时主内容区域从顶部开始 */
   .absolute.w-full.z-30 {
     transition: top 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s;
-    will-change: top;
   }
 
   .absolute.w-full.z-30.mobile-main-no-banner {
@@ -762,54 +757,43 @@ html.is-page-transitioning #header-waves {
 /* ==========================================================================
    水波纹显示优化
    ========================================================================== */
-.waves {
-  overflow: visible;
-  z-index: 5;
-  transform: translateZ(0);
-  will-change: transform;
-  contain: none;
-}
-
-.waves svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-}
-
-/* 波浪与背景同步切换优化 */
 #header-waves {
-  isolation: isolate;
-  contain: none;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout style paint;
   margin-bottom: -1px;
 }
 
-/* 主题切换时的额外保护 */
-.theme-changing #header-waves,
-.theme-changing #header-waves svg,
-.theme-changing #header-waves use {
-  will-change: auto;
-  transform: translateZ(0);
-  backface-visibility: hidden;
+/* Original coordinates span x=-112…240 in a 150-unit viewport.
+   A 176-unit shift gives exactly one cycle, without a jump on repeat. */
+.wave-layer {
+  position: absolute;
+  top: 0;
+  left: calc(-112 * 100% / 150);
+  width: calc(352 * 100% / 150);
+  height: 100%;
+  animation: wave 25s cubic-bezier(0.5, 0.5, 0.45, 0.5) infinite;
+}
+
+.wave-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes wave {
+  from { transform: translate3d(calc(-90 * 100% / 352), 0, 0); }
+  to { transform: translate3d(calc(86 * 100% / 352), 0, 0); }
 }
 
 /* ==========================================================================
    移动端水波纹特殊优化
    ========================================================================== */
 @media (width < 1280px) {
-  #header-waves {
-    overflow: visible;
-    z-index: 5;
-  }
-
   /* 当 Banner 隐藏时，完全移除水波纹以节省渲染资源 */
   .mobile-hide-banner #header-waves {
     display: none !important;
-  }
-
-  .waves svg {
-    min-height: 60px;
   }
 
   .waves {

@@ -39,6 +39,10 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 				<Icon name="material-symbols:close" class="text-lg" />
 			</button>
 		</div>
+		<div class="flex items-center gap-2 px-3 pt-2">
+			<input type="search" class="toc-query min-w-0 flex-1" aria-label="筛选章节" placeholder="筛选章节" />
+			<button type="button" data-outline-toggle class="btn-plain rounded-lg px-2 h-8 text-sm">全部收起</button>
+		</div>
 		<div class="floating-toc-panel-content" id="floating-toc-content"></div>
 	</div>
 </div>
@@ -54,8 +58,10 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 		position: absolute;
 		bottom: calc(100% + 0.75rem);
 		right: 0;
-		width: 18rem;
-		max-height: 60vh;
+		width: 21rem;
+		max-height: min(65dvh, calc(100dvh - 18rem));
+		display: flex;
+		flex-direction: column;
 		background: var(--card-bg);
 		border: 1px solid var(--line-color);
 		border-radius: 1rem;
@@ -87,7 +93,8 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 
 	.floating-toc-panel-content {
 		padding: 0.75rem;
-		max-height: calc(60vh - 3rem);
+		min-height: 0;
+		overscroll-behavior: contain;
 		overflow-y: auto;
 		overflow-x: hidden;
 	}
@@ -113,7 +120,43 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 		}
 	}
 
+	.toc-query {
+		padding: .45rem .65rem;
+		border-radius: .5rem;
+		background: var(--btn-plain-bg-hover);
+		color: inherit;
+		font-size: .9rem;
+	}
+	@media (max-height: 580px) {
+		.floating-toc-panel { position: fixed; right: 1rem; bottom: 1rem; max-height: 86dvh; }
+	}
+	:global(.toc-row:not([hidden])) {
+		display: flex;
+		align-items: center;
+	}
+	:global(.toc-branch) {
+		flex: none;
+		width: 1.85rem;
+		height: 2.1rem;
+		border-radius: .45rem;
+		cursor: pointer;
+		color: var(--btn-content);
+	}
+	:global(.toc-branch:hover) { background: var(--btn-regular-bg); }
+	:global(.toc-branch::before) {
+		content: "";
+		display: inline-block;
+		width: .45rem;
+		height: .45rem;
+		border-right: 2px solid;
+		border-bottom: 2px solid;
+		transform: rotate(-45deg);
+		vertical-align: middle;
+	}
+	:global(.toc-branch[aria-expanded=true]::before) { transform: rotate(45deg) translateY(-.15rem); }
 	:global(.floating-toc-item) {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		padding: 0.5rem;
@@ -184,7 +227,8 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 </style>
 
 <script>
-	import { findActiveHeadingIndex } from "./hooks/useTocHighlight";
+	import { currentHeading } from "../../../scripts/reading-position";
+	import { outline, outlineVisibility, revealItem, type OutlineRow } from "./utils/outline";
 	import { throttle } from "./hooks/useTocScroll";
 	import {
 		generateTOCItems,
@@ -205,6 +249,12 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 	class FloatingTOC {
 		state: FloatingTOCState;
 		navbarOffset = 80;
+		rows: OutlineRow[] = [];
+		links: HTMLAnchorElement[] = [];
+		collapsed = new Set<number>();
+		active = -1;
+		query = document.querySelector<HTMLInputElement>("#floating-toc-panel .toc-query")!;
+		toggleAll = document.querySelector<HTMLButtonElement>("[data-outline-toggle]")!;
 
 		constructor() {
 			this.state = {
@@ -253,40 +303,52 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 			}
 		}
 
-		updateActiveHeading() {
-			if (!this.state.isOpen) return;
-			const { content, headings } = this.state;
-			if (!content || headings.length === 0) return;
+		updateActiveHeading(force = false) {
+			const { content, headings, isOpen } = this.state;
+			if (!isOpen || !content || !headings.length) return;
+			const index = currentHeading(headings, 120);
+			if (!force && index === this.active) return;
+			const old = this.links[this.active];
+			old?.classList.remove("active");
+			old?.removeAttribute("aria-current");
+			this.active = index;
+			const link = this.links[index];
+			if (!link) return;
+			link.classList.add("active");
+			link.setAttribute("aria-current", "location");
+			if (this.query.value) return;
+			const parents = this.rows[index].parents;
+			if (parents.some((i) => this.collapsed.has(i))) {
+				for (const i of parents) this.collapsed.delete(i);
+				this.filter();
+			}
+			revealItem(content, link);
+		}
 
-			const activeIndex = findActiveHeadingIndex(
-				headings,
-				window.scrollY,
-				150,
-			);
-			const links = Array.from(
-				content.querySelectorAll(".floating-toc-item"),
-			) as HTMLAnchorElement[];
-
-			links.forEach((link, index) => {
-				if (index === activeIndex) {
-					link.classList.add("active");
-					if (this.state.isOpen) {
-						const panelRect = content.getBoundingClientRect();
-						const linkRect = link.getBoundingClientRect();
-						if (
-							linkRect.top < panelRect.top ||
-							linkRect.bottom > panelRect.bottom
-						) {
-							link.scrollIntoView({ block: "nearest" });
-						}
-					}
-				} else {
-					link.classList.remove("active");
-				}
+		filter() {
+			const visible = outlineVisibility(this.rows, this.collapsed, this.query.value);
+			this.links.forEach((link, index) => {
+				const row = link.parentElement!;
+				row.hidden = !visible[index];
+				const button = row.querySelector("button");
+				if (!button) return;
+				button.disabled = !!this.query.value;
+				button.setAttribute("aria-expanded", String(button.disabled || !this.collapsed.has(index)));
 			});
+			this.toggleAll.disabled = !!this.query.value;
+			this.toggleAll.hidden = !this.rows.some((row) => row.branch);
+			this.toggleAll.textContent = this.collapsed.size ? "全部展开" : "全部收起";
+			const empty = this.state.content?.querySelector<HTMLElement>("[data-outline-empty]");
+			if (empty) empty.hidden = visible.some(Boolean);
 		}
 
 		generateTOC() {
+			this.active = -1;
+			this.collapsed.clear();
+			this.query.value = "";
+			this.rows = [];
+			this.links = [];
+			this.state.content?.replaceChildren();
 			const container = document.getElementById("post-container");
 			const { wrapper, btn } = this.state;
 
@@ -330,11 +392,12 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 				(item) => document.getElementById(item.id)!,
 			);
 
-			const links = tocItems.map((item) => {
+			this.rows = outline(tocItems);
+			this.links = tocItems.map((item) => {
 				const link = document.createElement("a");
 				link.className = "floating-toc-item";
 				link.setAttribute("href", `#${item.id}`);
-				link.style.paddingLeft = `${0.5 + item.depth}rem`;
+				link.title = item.text;
 				link.dataset.level = String(item.depth);
 				const badge = document.createElement("span");
 				badge.className = item.depth === 0 ? "floating-toc-badge"
@@ -346,7 +409,28 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 				link.append(badge, label);
 				return link;
 			});
-			this.state.content?.replaceChildren(...links);
+			const fragment = document.createDocumentFragment();
+			this.links.forEach((link, index) => {
+				const row = document.createElement("div");
+				row.className = "toc-row";
+				row.style.paddingLeft = tocItems[index].depth * .85 + "rem";
+				if (this.rows[index].branch) {
+					const button = document.createElement("button");
+					button.type = "button";
+					button.className = "toc-branch";
+					button.setAttribute("aria-label", "展开或收起 " + tocItems[index].text);
+					button.dataset.branch = String(index);
+					row.append(button);
+				} else row.style.paddingLeft = (1.85 + tocItems[index].depth * .85) + "rem";
+				row.append(link);
+				fragment.append(row);
+			});
+			const empty = document.createElement("p");
+			empty.textContent = "没有匹配的章节";
+			empty.dataset.outlineEmpty = "";
+			fragment.append(empty);
+			this.state.content?.replaceChildren(fragment);
+			this.filter();
 			this.updateActiveHeading();
 		}
 
@@ -371,7 +455,20 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 				}
 			});
 
+			this.query.addEventListener("input", () => this.filter());
+			this.toggleAll.addEventListener("click", () => {
+				if (this.collapsed.size) this.collapsed.clear();
+				else this.rows.forEach((row, i) => { if (row.branch) this.collapsed.add(i); });
+				this.filter();
+			});
 			content?.addEventListener("click", (e) => {
+				const button = (e.target as Element).closest<HTMLElement>("[data-branch]");
+				if (button) {
+					const index = Number(button.dataset.branch);
+					if (!this.collapsed.delete(index)) this.collapsed.add(index);
+					this.filter();
+					return;
+				}
 				const link = (e.target as Element).closest("a");
 				if (link instanceof HTMLAnchorElement) {
 					e.preventDefault();
@@ -401,11 +498,15 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 			this.state.panel?.classList.add("show");
 			this.state.btn?.classList.add("active");
 			this.state.wrapper?.classList.add("active");
-			this.updateActiveHeading();
+			this.updateActiveHeading(true);
 		}
 
 		close() {
 			this.state.isOpen = false;
+			if (this.query.value) {
+				this.query.value = "";
+				this.filter();
+			}
 			this.state.btn?.querySelector("button")?.setAttribute("aria-expanded", "false");
 			this.state.panel?.classList.remove("show");
 			this.state.btn?.classList.remove("active");

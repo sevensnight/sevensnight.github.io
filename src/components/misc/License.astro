@@ -29,7 +29,8 @@ const {
 } = Astro.props;
 const className = Astro.props.class;
 const profileConf = profileConfig;
-const licenseConf = licenseConfig;
+const name = licenseName || licenseConfig.name;
+const licenseHref = licenseUrl || (name === licenseConfig.name ? licenseConfig.url : "");
 const postUrl = sourceLink || decodeURIComponent(Astro.url.toString());
 ---
 
@@ -39,12 +40,12 @@ const postUrl = sourceLink || decodeURIComponent(Astro.url.toString());
 	<div class="transition font-bold text-black/75 dark:text-white/75">
 		{title}
 	</div>
-	<a href={postUrl} class="link text-[var(--primary)]">
+	<a href={postUrl} class="link text-(--btn-content) [overflow-wrap:anywhere]">
 		{postUrl}
 	</a>
 	<div class="flex gap-6 mt-2">
 		<div>
-			<div class="transition text-black/30 dark:text-white/30 text-sm">
+			<div class="transition text-(--content-meta) text-sm">
 				{i18n(I18nKey.author)}
 			</div>
 			<div
@@ -54,7 +55,7 @@ const postUrl = sourceLink || decodeURIComponent(Astro.url.toString());
 			</div>
 		</div>
 		<div>
-			<div class="transition text-black/30 dark:text-white/30 text-sm">
+			<div class="transition text-(--content-meta) text-sm">
 				{i18n(I18nKey.publishedAt)}
 			</div>
 			<div
@@ -64,15 +65,15 @@ const postUrl = sourceLink || decodeURIComponent(Astro.url.toString());
 			</div>
 		</div>
 		<div>
-			<div class="transition text-black/30 dark:text-white/30 text-sm">
+			<div class="transition text-(--content-meta) text-sm">
 				{i18n(I18nKey.license)}
 			</div>
-			<a
-				href={licenseName ? licenseUrl || undefined : licenseConf.url}
-				target="_blank"
-				class="link text-[var(--primary)] line-clamp-2"
-				>{licenseName || licenseConf.name}</a
-			>
+			{licenseHref ? (
+				<a href={licenseHref} target="_blank" rel="noopener noreferrer"
+					class="link text-(--btn-content) line-clamp-2">{name}</a>
+			) : (
+				<span class="text-(--content-main) line-clamp-2">{name}</span>
+			)}
 		</div>
 	</div>
 	<Icon

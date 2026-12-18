@@ -177,8 +177,8 @@ html {
   .is-theme-transitioning:not(.use-view-transition) body.wallpaper-transparent #navbar[data-transparent-mode].scrolled > div,
   .is-theme-transitioning:not(.use-view-transition) #banner-wrapper ~ * #navbar > div,
   .is-theme-transitioning:not(.use-view-transition) #banner-wrapper ~ * #navbar[data-transparent-mode] > div,
-  .is-theme-transitioning:not(.use-view-transition) body:has(#banner-wrapper) #navbar > div,
-  .is-theme-transitioning:not(.use-view-transition) body:has(#banner-wrapper) #navbar[data-transparent-mode] > div {
+  .is-theme-transitioning:not(.use-view-transition) body #top-row #navbar > div,
+  .is-theme-transitioning:not(.use-view-transition) body #top-row #navbar[data-transparent-mode] > div {
     transition: none !important;
     backdrop-filter: none !important;
   }
@@ -207,13 +207,6 @@ html {
     transform: translateZ(0);
     /* 确保没有背景色 */
     background: transparent;
-  }
-
-  .is-theme-transitioning #header-waves use {
-    /* 保持动画连续性 */
-    will-change: transform;
-    /* GPU优化 */
-    transform: translateZ(0);
   }
 
   .card-base {
@@ -369,7 +362,8 @@ html {
     @apply text-black/75 dark:text-white/75;
   }
   .text-50 {
-    @apply text-black/50 dark:text-white/50;
+    /* Small metadata needs enough contrast on both cards and the page. */
+    @apply text-black/60 dark:text-white/60;
   }
   .text-30 {
     @apply text-black/30 dark:text-white/30;

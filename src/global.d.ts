@@ -112,7 +112,7 @@ interface SearchResult {
 	locations?: number[];
 	raw_content?: string;
 	raw_url?: string;
-	sub_results?: SearchResult[];
+	sub_results?: { url: string; title: string; excerpt: string }[];
 }
 
 export { SearchResult };

@@ -17,11 +17,26 @@ jobs:
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: pnpm/action-setup@v4
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v5
+        with:
+          path: |
+            node_modules/.astro/assets
+            node_modules/.astro/cjk
+            node_modules/.astro/post-images
+          key: ${{ runner.os }}-media-${{ hashFiles('pnpm-lock.yaml', 'scripts/post-images.mjs', 'scripts/subset-cjk.mjs') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-media-${{ hashFiles('pnpm-lock.yaml', 'scripts/post-images.mjs', 'scripts/subset-cjk.mjs') }}-
+      - run: pnpm test
+      # Astro 会生成干净检出中尚不存在的 .astro/types.d.ts。
+      - run: pnpm run check
+      - run: pnpm run type-check
       - run: pnpm run build
         env:
           ENABLE_CONTENT_SYNC: "false"

@@ -140,10 +140,10 @@ body.wallpaper-transparent #navbar[data-transparent-mode="semifull"].scrolled {
   }
 
   /* 搜索框内部颜色处理 */
-  body:has(#navbar[data-dynamic-transparent="none"]) #search-panel #search-bar-inside {
+  body #navbar[data-dynamic-transparent="none"] #search-panel #search-bar-inside {
     background: rgba(0, 0, 0, 0.08);
   }
-  :root.dark body:has(#navbar[data-dynamic-transparent="none"]) #search-panel #search-bar-inside {
+  :root.dark body #navbar[data-dynamic-transparent="none"] #search-panel #search-bar-inside {
     background: rgba(255, 255, 255, 0.15);
   }
 

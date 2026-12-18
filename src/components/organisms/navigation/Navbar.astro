@@ -296,11 +296,7 @@ function initSemifullScrollDetection() {
         const scrollTop = window.scrollY || document.documentElement.scrollTop;
         const threshold = 50; // 滚动阈值，可以根据需要调整
         
-        if (navbar && scrollTop > threshold) {
-            navbar.classList.add('scrolled');
-        } else if (navbar) {
-            navbar.classList.remove('scrolled');
-        }
+        navbar?.classList.toggle('scrolled', scrollTop > threshold);
         
         ticking = false;
     }

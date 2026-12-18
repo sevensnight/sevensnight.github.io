@@ -1,0 +1,233 @@
+/* The column width is used on #main-grid only. */
+@property --reader-width {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 960px;
+}
+
+/* The settings dialog is mounted by the article. The strip and meter live
+   outside the Swup container so transforms on cards never clip them. */
+:root:not([data-reader]) #display-setting [data-reader],
+#reading-strip, .reading-tools, .reading-resume[hidden], #reading-meter {
+	display: none;
+}
+[data-reader] .reading-tools, [data-reader] .reading-resume:not([hidden]),
+[data-reader-focus] #reading-strip, .reading-actions, .article-dialog header {
+	display: flex;
+	align-items: center;
+	gap: .4rem;
+}
+.reading-tools {
+	margin-inline-start: auto;
+	color: var(--btn-content);
+	font-size: .85rem;
+}
+.reading-tools > button, #reading-strip button, .reading-resume button,
+.article-dialog :is(button, a[download]) {
+	min-height: 2.25rem;
+	padding: .35rem .65rem;
+	border-radius: .65rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: .35rem;
+	cursor: pointer;
+}
+.reading-tools > button:hover, .reading-tools > button[aria-pressed="true"],
+#reading-strip button:hover { background: var(--btn-regular-bg); }
+.reading-tools svg { font-size: 1.22rem; }
+.reading-resume {
+	padding: .45rem .65rem;
+	border-radius: .8rem;
+	font-size: .9rem;
+	background: var(--btn-plain-bg-hover);
+	margin-bottom: 1rem;
+}
+.reading-resume span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.article-dialog {
+	width: min(27rem, calc(100vw - 2rem));
+	margin: auto;
+	padding: 0;
+	color: var(--content-main);
+	background: var(--card-bg);
+	border-radius: 1.15rem;
+	box-shadow: 0 1.5rem 5rem #10172e36;
+	max-height: calc(100dvh - 2rem);
+	overscroll-behavior: contain;
+}
+.article-dialog::backdrop { background: #0d163a66; }
+html[data-article-modal] { overflow: hidden; }
+.article-dialog form { padding: 1rem 1.25rem; }
+.article-dialog header { justify-content: space-between; }
+.article-dialog :is(h2, #reading-title) { font-size: 1.15rem; font-weight: 700; }
+.article-dialog label {
+	display: flex;
+	align-items: center;
+	gap: .8rem;
+	margin: 1rem 0;
+	min-height: 2rem;
+}
+.article-dialog input { accent-color: var(--primary); cursor: pointer; }
+.article-dialog input[type="range"] { flex: 1; min-width: 0; }
+.article-dialog input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin-left: auto; }
+.article-dialog output { width: 3.6rem; text-align: end; font-variant-numeric: tabular-nums; }
+.reading-actions { justify-content: space-between; flex-wrap: wrap; padding-top: .75rem; border-top: 1px solid var(--line-divider); }
+#reading-strip {
+	position: fixed;
+	right: 1rem;
+	top: max(.65rem, env(safe-area-inset-top));
+	z-index: 60;
+	padding: .25rem;
+	background: var(--card-bg);
+	color: var(--btn-content);
+	border-radius: .8rem;
+	font-size: .88rem;
+	box-shadow: 0 .15rem .9rem #1827421a;
+	transition: transform .2s ease;
+}
+#reading-strip.scroll-away:not(:hover, :focus-within) { transform: translateY(calc(-100% - 1rem - env(safe-area-inset-top))); }
+[data-reader] #reading-meter {
+	display: block;
+	position: fixed;
+	inset: 0 0 auto;
+	height: 3px;
+	background: var(--primary);
+	z-index: 64;
+	transform-origin: left;
+	transform: scaleX(0);
+	pointer-events: none;
+}
+progress[data-post-progress] {
+	position: absolute;
+	inset: auto 0 0;
+	z-index: 2;
+	width: 100%;
+	height: .23rem;
+	appearance: none;
+	border: none;
+	background: var(--btn-regular-bg);
+	accent-color: var(--primary);
+}
+progress[data-post-progress]::-webkit-progress-bar { background: var(--btn-regular-bg); }
+progress[data-post-progress]::-webkit-progress-value { background: var(--primary); }
+progress[data-post-progress]::-moz-progress-bar { background: var(--primary); }
+#post-container .custom-md {
+	font-size: var(--reader-size, 1rem);
+	line-height: var(--reader-leading, 1.75);
+}
+#post-container .custom-md :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 5.4rem; }
+#post-container .expressive-code pre code { font-size: var(--reader-code, .875rem); }
+[data-reader-paper] #post-container { --card-bg: #f8f2e4; --card-bg-transparent: #f8f2e4; background: var(--card-bg) !important; }
+.dark[data-reader-paper] #post-container { --card-bg: #2a2521; --card-bg-transparent: #2a2521; }
+[data-reader-focus] :is(#banner-wrapper, #banner-credit, .sidebar-column-root, #toc-wrapper, [data-fullscreen-wallpaper], .top-gradient-highlight) { display: none !important; }
+[data-reader-focus] body { background: var(--page-bg) !important; }
+[data-reader-focus] #top-row { height: 0 !important; }
+[data-reader-focus] #navbar-wrapper:not(:has(#search-panel:not([inert]))) { display: none; }
+[data-reader-focus] #main-panel { top: 0 !important; padding-top: 4rem; }
+[data-reader-focus] body #main-panel #main-grid {
+	transition: none !important;
+	transform: none !important;
+	display: block !important;
+	max-width: var(--reader-width, 960px) !important;
+	margin-inline: auto;
+}
+[data-reader-focus] #main-grid #swup-container { width: 100% !important; max-width: none !important; }
+[data-reader-focus] #post-container { background-color: var(--card-bg) !important; }
+#navbar-wrapper:has(#search-panel:not([inert])) {
+	position: fixed !important;
+	top: 0 !important;
+	left: 50%;
+	width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 2rem));
+	transform: translateX(-50%) !important;
+	opacity: 1 !important;
+	pointer-events: auto !important;
+}
+#top-row:has(#search-panel:not([inert])) ~ #reading-strip { display: none; }
+@media (max-width: 767px) {
+	#navbar-wrapper:has(#search-panel:not([inert])) { width: 100%; }
+	.reading-tools > button span { display: none; }
+	.reading-tools > button { padding: .35rem; width: 2.35rem; height: 2.35rem; }
+	.reading-resume { flex-wrap: wrap; }
+	.reading-resume span { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+	#reading-strip { transition: none; }
+}
+/* Only defer off-screen sections during first paint. Restore normal flow
+   before measuring headings, resuming, printing or following a deep link. */
+@media screen and (scripting: enabled) {
+	html:not([data-reader], .is-changing) #post-container[data-long-article]:not(:has(:target)) .markdown-section {
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto 40rem;
+	}
+	/* The server and the collapse controller use the same preview height.
+	   Skip off-screen code layout even before JS takes over the preview. */
+	#post-container .expressive-code:is([data-collapse-preview], .auto-collapsible.collapsed) .frame pre {
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto var(--code-collapse-preview-height);
+	}
+}
+
+@media print {
+	@page { margin: 16mm 14mm; }
+	html:has(#post-container), html:has(#post-container) body {
+		height: auto !important;
+		overflow: visible !important;
+		background: white !important;
+		color-scheme: light;
+		font-size: 11pt !important;
+	}
+	body:has(#post-container) > :not(#main-panel),
+	#main-panel:has(#post-container) :is(.footer, #banner-credit, .sidebar-column-root),
+	#content-wrapper:has(#post-container) > :not(:has(#post-container)),
+	#post-container :is(.reading-tools, .reading-resume, .copy-btn, .collapse-toggle-btn, .anchor, .share-card, [data-code-action], .code-tools, .code-extra, .math-tools, .article-dialog),
+	#post-container .expressive-code .frame pre::after { display: none !important; }
+	#main-panel:has(#post-container), #main-panel :is(div, main):has(#post-container), #post-container {
+		position: static !important;
+		display: block !important;
+		width: 100% !important;
+		height: auto !important;
+		max-width: none !important;
+		overflow: visible !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		transform: none !important;
+		box-shadow: none !important;
+		border: none !important;
+		background: white !important;
+	}
+	#post-container, #post-container * {
+		color: #161616 !important;
+		animation: none !important;
+		transition: none !important;
+		opacity: 1 !important;
+		text-shadow: none !important;
+		content-visibility: visible !important;
+	}
+	#post-container .custom-md { font-size: 11pt; line-height: 1.55; }
+	#post-container :is(h1,h2,h3,h4,h5,h6) { break-after: avoid; }
+	#post-container :is(tr,img,figure:not(.frame),.katex-display) { break-inside: avoid; }
+	#post-container :is(.expressive-code, .frame, pre, code, .ec-line, .ec-line .code, .katex-display, .table-wrapper) {
+		max-height: none !important;
+		height: auto !important;
+		overflow: visible !important;
+		background: transparent !important;
+		min-width: 0 !important;
+	}
+	#post-container :is(pre, pre code, .ec-line, .ec-line .code, .ec-line .code span) {
+		font-size: 8pt !important;
+		line-height: 1.45 !important;
+		white-space: pre-wrap !important;
+		overflow-wrap: anywhere !important;
+		word-break: break-word !important;
+	}
+	#post-container .ec-line { break-inside: avoid; }
+	#post-container .katex-display { font-size: .9em; }
+	#post-container img { max-width: 100%; max-height: 22cm; object-fit: contain; }
+}

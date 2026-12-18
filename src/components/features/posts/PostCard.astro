@@ -56,6 +56,7 @@ const homeContent = getPostHomeContent(
 	]}
 	style={style}
 >
+	{!encrypted && !password && <progress data-post-progress={url} hidden max="100" value="0" />}
 	<div
 		class:list={[
 			"pl-6 md:pl-9 pr-6 md:pr-2 pt-6 md:pt-7 pb-6 relative",
@@ -177,7 +178,7 @@ const homeContent = getPostHomeContent(
 					basePath={cover.basePath}
 					alt="Cover Image of the Post"
 					class="w-full h-full"
-					widths={[200, 400, 800]}
+					widths={[200, 400, 640, 800]}
 					sizes="auto, (max-width: 767px) 100vw, (max-width: 1279px) 28vw, 300px"
 				/>
 			</a>

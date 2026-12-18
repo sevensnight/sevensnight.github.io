@@ -47,6 +47,15 @@ const {
 const normalizeToArray = (images: string | string[]): string[] =>
 	Array.isArray(images) ? images : [images];
 
+// Each layer contains two equal periods of the same curve. Move the
+// composited outer boxes without changing SVG geometry between frames.
+const waveLayers = [
+	{ y: 0, opacity: 0.25, delay: -2, duration: 7 },
+	{ y: 3, opacity: 0.5, delay: -3, duration: 10 },
+	{ y: 5, opacity: 0.75, delay: -4, duration: 13 },
+	{ y: 7, opacity: 1, delay: -5, duration: 20 },
+];
+
 const desktopImages = normalizeToArray(bannerImages.desktop).filter(Boolean);
 const mobileImages = normalizeToArray(bannerImages.mobile).filter(Boolean);
 
@@ -74,11 +83,13 @@ const hasBannerLink = !!siteConfig.banner.credit.url;
 
 const bannerQuality = getImageQuality();
 const bannerMobileQuality = Math.round(bannerQuality * 0.9);
+const mobileWidths = [640, 832, 1024, 1536];
 const bannerFormats = getImageFormats();
 ---
 
 <div
 	id="banner-wrapper"
+	data-carousel={isCarouselEnabled ? "" : undefined}
 	class={`absolute z-10 w-full transition duration-700 overflow-hidden ${mobileNonHomeBannerClass}`}
 	style={`top: -${BANNER_HEIGHT_EXTEND}vh`}
 >
@@ -101,7 +112,7 @@ const bannerFormats = getImageFormats();
 						src={mobileImages[0]}
 						media={bannerMedia("mobile", !mobileNonHomeBannerClass)}
 						position={siteConfig.banner.position}
-						widths={[640, 1024, 1536]}
+						widths={mobileWidths}
 						sizes="100vw"
 						loading="eager"
 						fetchpriority="high"
@@ -118,7 +129,7 @@ const bannerFormats = getImageFormats();
 						src={src}
 						media="(max-width: 767px)"
 						position={siteConfig.banner.position}
-						widths={[640, 1024, 1536]}
+						widths={mobileWidths}
 						sizes="100vw"
 						loading="lazy"
 						fetchpriority="low"
@@ -295,55 +306,19 @@ const bannerFormats = getImageFormats();
 		<div
 			class="waves absolute -bottom-px h-[10vh] max-h-37.5 min-h-12.5 w-full md:h-[15vh]"
 			id="header-waves"
-			style="transform: translateZ(0); will-change: fill;"
+			aria-hidden="true"
 		>
-			<svg
-				class="waves"
-				xmlns="http://www.w3.org/2000/svg"
-				xmlns:xlink="http://www.w3.org/1999/xlink"
-				viewBox="0 20 150 32"
-				preserveAspectRatio="none"
-				shape-rendering="auto"
-				style="transform: translateZ(0); backface-visibility: hidden;"
-			>
-				<defs>
-					<path
-						id="gentle-wave"
-						d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v48h-352z"
-					>
-					</path>
-				</defs>
-				<g class="parallax" style="transform: translateZ(0);">
-					<use
-						xlink:href="#gentle-wave"
-						x="48"
-						y="0"
-						class="opacity-25 fill-(--page-bg)"
-						style="animation-delay: -2s; animation-duration: 7s; will-change: transform;"
-					></use>
-					<use
-						xlink:href="#gentle-wave"
-						x="48"
-						y="3"
-						class="opacity-50 fill-(--page-bg)"
-						style="animation-delay: -3s; animation-duration: 10s; will-change: transform;"
-					></use>
-					<use
-						xlink:href="#gentle-wave"
-						x="48"
-						y="5"
-						class="opacity-75 fill-(--page-bg)"
-						style="animation-delay: -4s; animation-duration: 13s; will-change: transform;"
-					></use>
-					<use
-						xlink:href="#gentle-wave"
-						x="48"
-						y="7"
-						class="fill-(--page-bg)"
-						style="animation-delay: -5s; animation-duration: 20s; will-change: transform;"
-					></use>
-				</g>
-			</svg>
+			{waveLayers.map(({ y, opacity, delay, duration }) => (
+				<div class="wave-layer" style={{ opacity, animationDelay: delay + "s", animationDuration: duration + "s" }}>
+					<svg viewBox="0 20 352 32" preserveAspectRatio="none" focusable="false">
+						<path
+							fill="var(--page-bg)"
+							transform={`translate(0 ${y})`}
+							d="M0 44c30 0 58-18 88-18s58 18 88 18 58-18 88-18 58 18 88 18v48H0z"
+						/>
+					</svg>
+				</div>
+			))}
 		</div>
 	)}
 

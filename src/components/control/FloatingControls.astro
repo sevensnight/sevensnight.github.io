@@ -46,7 +46,6 @@ const { headings = [] } = Astro.props;
 		--fab-group-base-bottom: 4rem;
 		--fab-group-gap: 0.5rem;
 		--fab-button-size: 3rem;
-		--fab-visible-count: 1;
 	}
 
 	.floating-controls-container {
@@ -91,9 +90,9 @@ const { headings = [] } = Astro.props;
 		pointer-events: none;
 	}
 
-	:global(html.fab-visibility-locked #floating-toc-btn.fab-lock-visible),
-	:global(html.fab-visibility-locked #back-to-home-btn.fab-lock-visible),
-	:global(html.fab-visibility-locked #back-to-top-btn.fab-lock-visible) {
+	:global(.floating-controls-container.fab-visibility-locked #floating-toc-btn.fab-lock-visible),
+	:global(.floating-controls-container.fab-visibility-locked #back-to-home-btn.fab-lock-visible),
+	:global(.floating-controls-container.fab-visibility-locked #back-to-top-btn.fab-lock-visible) {
 		min-width: var(--fab-button-size) !important;
 		min-height: var(--fab-button-size) !important;
 		transform: scale(1) !important;
@@ -111,20 +110,20 @@ const { headings = [] } = Astro.props;
 	}
 
 	:global(
-		html:not(.dark).fab-visibility-locked #floating-toc-btn.fab-lock-visible
+		html:not(.dark) .floating-controls-container.fab-visibility-locked #floating-toc-btn.fab-lock-visible
 	),
 	:global(
-		html:not(.dark).fab-visibility-locked #back-to-home-btn.fab-lock-visible
+		html:not(.dark) .floating-controls-container.fab-visibility-locked #back-to-home-btn.fab-lock-visible
 	),
 	:global(
-		html:not(.dark).fab-visibility-locked #back-to-top-btn.fab-lock-visible
+		html:not(.dark) .floating-controls-container.fab-visibility-locked #back-to-top-btn.fab-lock-visible
 	) {
 		border-color: var(--line-color) !important;
 	}
 
-	:global(html.fab-visibility-locked #floating-toc-btn.fab-lock-visible.hide),
-	:global(html.fab-visibility-locked #back-to-home-btn.fab-lock-visible.hide),
-	:global(html.fab-visibility-locked #back-to-top-btn.fab-lock-visible.hide) {
+	:global(.floating-controls-container.fab-visibility-locked #floating-toc-btn.fab-lock-visible.hide),
+	:global(.floating-controls-container.fab-visibility-locked #back-to-home-btn.fab-lock-visible.hide),
+	:global(.floating-controls-container.fab-visibility-locked #back-to-top-btn.fab-lock-visible.hide) {
 		transform: scale(1) !important;
 		opacity: 1 !important;
 		pointer-events: auto !important;
@@ -138,14 +137,14 @@ const { headings = [] } = Astro.props;
 		border-style: solid !important;
 	}
 
-	:global(html.fab-visibility-locked #floating-toc-btn.fab-lock-visible svg),
-	:global(html.fab-visibility-locked #back-to-home-btn.fab-lock-visible svg),
-	:global(html.fab-visibility-locked #back-to-top-btn.fab-lock-visible svg) {
+	:global(.floating-controls-container.fab-visibility-locked #floating-toc-btn.fab-lock-visible svg),
+	:global(.floating-controls-container.fab-visibility-locked #back-to-home-btn.fab-lock-visible svg),
+	:global(.floating-controls-container.fab-visibility-locked #back-to-top-btn.fab-lock-visible svg) {
 		opacity: 1 !important;
 	}
 
 	:global(
-		html.fab-visibility-locked .floating-control-item.fab-lock-collapsed
+		.floating-controls-container.fab-visibility-locked .floating-control-item.fab-lock-collapsed
 	) {
 		max-height: 0 !important;
 		opacity: 0 !important;
@@ -281,10 +280,13 @@ const { headings = [] } = Astro.props;
 				}
 			}
 
-			document.documentElement.style.setProperty(
-				"--fab-visible-count",
-				String(Math.max(visibleCount, 1)),
-			);
+			// Only the player needs this offset. A custom property on <html>
+			// would invalidate styles for the entire article on every threshold.
+			const player = document.getElementById("music-player-root");
+			const count = String(Math.max(visibleCount, 1));
+			if (player && player.style.getPropertyValue("--fab-visible-count") !== count) {
+				player.style.setProperty("--fab-visible-count", count);
+			}
 		}
 
 		function observeFloatingControlButton(id) {
@@ -321,7 +323,7 @@ const { headings = [] } = Astro.props;
 		}
 
 		function lockFloatingControlVisibility() {
-			document.documentElement.classList.add("fab-visibility-locked");
+			document.querySelector(".floating-controls-container")?.classList.add("fab-visibility-locked");
 
 			const items = document.querySelectorAll(
 				".floating-control-item[data-control-key]",
@@ -360,7 +362,7 @@ const { headings = [] } = Astro.props;
 		}
 
 		function unlockFloatingControlVisibility() {
-			document.documentElement.classList.remove("fab-visibility-locked");
+			document.querySelector(".floating-controls-container")?.classList.remove("fab-visibility-locked");
 
 			const items = document.querySelectorAll(
 				".floating-control-item[data-control-key]",

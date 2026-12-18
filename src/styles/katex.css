@@ -22,3 +22,66 @@
 .katex-display-container::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 0, 0, 0.5);
 }
+
+@media screen {
+	[data-reader] #post-container .katex { cursor: zoom-in; }
+	[data-reader] .katex-display { scroll-margin-block: 6rem; }
+	[data-reader] .katex-display:target {
+		background-color: var(--btn-regular-bg);
+		border-radius: .5rem;
+	}
+	[data-reader] .katex-display.formula-scroll {
+		scrollbar-width: thin;
+		background: linear-gradient(270deg, var(--btn-regular-bg) 0, transparent 1.6rem) right center / 2rem 100% no-repeat;
+	}
+	[data-reader] .katex-display.formula-scroll::after {
+		content: "↔ 可横向滚动";
+		display: block;
+		position: sticky;
+		left: 0;
+		width: fit-content;
+		font-size: .78rem;
+		color: var(--btn-content);
+		padding: .18rem .45rem;
+		margin-top: .25rem;
+	}
+}
+[data-equation-numbers] .katex-display[data-number]:not(:has(.tag))::before {
+	content: "(" attr(data-number) ")";
+	float: right;
+	padding-left: .75rem;
+	font-size: .9em;
+	opacity: .8;
+}
+.article-dialog.math-viewer {
+	width: min(58rem, calc(100vw - 2rem));
+	padding: 1rem 1.25rem;
+}
+.math-viewer header { justify-content: space-between; }
+.formula-viewport {
+	max-height: 55dvh;
+	overflow: auto;
+	padding: 2rem 0;
+	margin: 1rem 0;
+	overscroll-behavior: contain;
+}
+.formula-viewport > .katex {
+	display: block;
+	width: max-content;
+	margin-inline: auto;
+}
+.formula-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .5rem;
+}
+.formula-controls label {
+	display: flex;
+	flex: 1 1 10rem;
+	margin: 0 auto 0 0;
+	max-width: 17rem;
+}
+@media print {
+	#post-container .katex-display > .katex { zoom: var(--print-zoom, 1); }
+}

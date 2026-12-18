@@ -9,7 +9,6 @@ import {
 	SCROLL_CONFIG,
 	SWUP_SELECTORS,
 } from "../core/swup-config";
-import { ScrollHandler } from "./scroll-handler";
 
 /**
  * 返回顶部处理器类
@@ -28,10 +27,7 @@ export class BackToTopHandler {
 
 	constructor(bannerEnabled: boolean) {
 		this.bannerEnabled = bannerEnabled;
-		this.scrollHandler = ScrollHandler.throttle(
-			this.handleScroll.bind(this),
-			SCROLL_CONFIG.throttleInterval,
-		);
+		this.scrollHandler = this.handleScroll.bind(this);
 		this.resizeHandler = this.handleResize.bind(this);
 	}
 
@@ -86,23 +82,16 @@ export class BackToTopHandler {
 	 * 处理滚动事件
 	 */
 	private handleScroll(): void {
-		const scrollTop = document.documentElement.scrollTop;
-		const bannerHeight = window.innerHeight * (BANNER_HEIGHT / 100);
-
-		// 计算返回顶部按钮显示阈值
-		const showBackToTopThreshold = this.calculateShowThreshold(scrollTop);
-
-		// 批量处理 DOM 操作
-		if (this.rafId !== null) {
-			cancelAnimationFrame(this.rafId);
-		}
-
+		if (this.rafId !== null) return;
 		this.rafId = requestAnimationFrame(() => {
+			this.rafId = null;
+			const scrollTop = window.scrollY;
+			const bannerHeight = window.innerHeight * (BANNER_HEIGHT / 100);
+			const showBackToTopThreshold = this.calculateShowThreshold(scrollTop);
 			this.updateBackToTopButton(scrollTop, showBackToTopThreshold);
 			this.updateTOCVisibility(scrollTop, bannerHeight);
 			this.updateNavbarVisibility(scrollTop);
 			this.updatePageOverlayScroll(scrollTop);
-			this.rafId = null;
 		});
 	}
 
@@ -153,16 +142,10 @@ export class BackToTopHandler {
 
 		const isBannerMode = document.body.classList.contains("enable-banner");
 
-		if (isBannerMode) {
-			if (scrollTop > bannerHeight) {
-				this.toc.classList.remove("toc-hide");
-			} else {
-				this.toc.classList.add("toc-hide");
-			}
-		} else {
-			// Fullscreen 或 None 模式下始终显示 TOC
-			this.toc.classList.remove("toc-hide");
-		}
+		this.toc.classList.toggle(
+			"toc-hide",
+			isBannerMode && scrollTop <= bannerHeight,
+		);
 	}
 
 	/**
@@ -173,22 +156,17 @@ export class BackToTopHandler {
 			return;
 		}
 
-		if (document.body.classList.contains("fullscreen-banner")) {
-			this.navbar.classList.remove("navbar-hidden");
-			return;
-		}
-
 		const currentBannerHeight = BANNER_HEIGHT_HOME;
 
 		const threshold =
 			window.innerHeight * (currentBannerHeight / 100) -
 			SCROLL_CONFIG.navbarHideOffset;
 
-		if (scrollTop >= threshold) {
-			this.navbar.classList.add("navbar-hidden");
-		} else {
-			this.navbar.classList.remove("navbar-hidden");
-		}
+		this.navbar.classList.toggle(
+			"navbar-hidden",
+			!document.body.classList.contains("fullscreen-banner") &&
+				scrollTop >= threshold,
+		);
 	}
 
 	private updatePageOverlayScroll(scrollTop: number): void {
@@ -203,7 +181,8 @@ export class BackToTopHandler {
 		const bannerHeight = isFullscreen
 			? window.innerHeight
 			: window.innerHeight * (BANNER_HEIGHT_HOME / 100);
-		const progress = Math.min(scrollTop / bannerHeight, 1);
+		const progress = Math.min(Math.max(scrollTop / bannerHeight, 0), 1);
+		if (progress === 1 && overlay.style.opacity === "0") return;
 
 		overlay.style.opacity = String(1 - progress);
 		overlay.style.transform = `translateY(${-progress * 30}px) scale(${1 - progress * 0.05})`;

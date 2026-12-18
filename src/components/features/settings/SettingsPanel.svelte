@@ -37,6 +37,7 @@ import {
 	setWavesEnabled,
 } from "@utils/setting-utils";
 import { onMount } from "svelte";
+import { type CarouselMode, setCarouselMode, watchCarouselMode } from "../../../scripts/motion";
 import { fullscreenWallpaperConfig, sakuraConfig, siteConfig } from "@/config";
 
 import type { WALLPAPER_MODE } from "@/types/config";
@@ -78,7 +79,15 @@ const isWavesSwitchable =
 const isBannerTitleSwitchable =
 	(siteConfig.banner?.homeText?.enable ?? false) &&
 	(siteConfig.banner?.homeText?.switchable ?? false);
-const hasBannerSettings = isWavesSwitchable || isBannerTitleSwitchable;
+const carousel = siteConfig.banner?.carousel;
+const canSwitchCarousel = carousel?.enable && carousel.switchable;
+const hasBannerSettings = isWavesSwitchable || isBannerTitleSwitchable || canSwitchCarousel;
+let carouselMode = $state<CarouselMode>("auto");
+const modes = [
+	["auto", i18n(I18nKey.bannerCarouselAuto)],
+	["on", i18n(I18nKey.bannerCarouselOn)],
+	["off", i18n(I18nKey.bannerCarouselOff)],
+] as const;
 
 const isSakuraSwitchable =
 	sakuraConfig.enable && (sakuraConfig.switchable ?? false);
@@ -133,6 +142,7 @@ let overlaySettingsIsDefault = $derived(
 );
 
 let bannerSettingsIsDefault = $derived(
+	carouselMode === "auto" &&
 	(!isBannerTitleSwitchable ||
 		bannerTitleEnabled === defaultBannerTitleEnabled) &&
 		(!isWavesSwitchable || wavesEnabled === defaultWavesEnabled),
@@ -178,6 +188,7 @@ function resetOverlaySettings() {
 }
 
 function resetBannerSettings() {
+	if (canSwitchCarousel) setCarouselMode("auto");
 	if (
 		isBannerTitleSwitchable &&
 		bannerTitleEnabled !== defaultBannerTitleEnabled
@@ -254,6 +265,7 @@ function checkMobile() {
 }
 
 onMount(() => {
+	const stopCarousel = watchCarouselMode((mode) => { carouselMode = mode; });
 	wallpaperMode = getStoredWallpaperMode();
 	overlayOpacity = getStoredOverlayOpacity();
 	overlayBlur = getStoredOverlayBlur();
@@ -288,6 +300,7 @@ onMount(() => {
 	}
 
 	return () => {
+		stopCarousel();
 		window.removeEventListener("resize", checkMobile);
 		if (panel && handleRangeInput) {
 			panel.removeEventListener("input", handleRangeInput);
@@ -318,6 +331,9 @@ $effect(() => {
 	class="float-panel float-panel-closed absolute transition-all w-80 right-4 px-4 py-2"
 	class:list={[className]}
 >
+	<button type="button" data-reader="settings" class="btn-regular w-full h-10 rounded-lg my-1" aria-haspopup="dialog">
+		<Icon icon="material-symbols:format-size-rounded" class="text-lg mr-2" />阅读设置
+	</button>
 	{#if showThemeColor}
 		<div class="mt-2 mb-2">
 			<div class="flex flex-row gap-2 mb-2 items-center justify-between">
@@ -565,6 +581,20 @@ $effect(() => {
 				</button>
 			</div>
 			<div class="space-y-1">
+				{#if canSwitchCarousel}
+					<div class="bg-(--btn-regular-bg) text-(--btn-content) rounded-md px-3 py-2">
+						<div class="flex items-center justify-between gap-2 text-sm">
+							<span>{i18n(I18nKey.bannerCarousel)}</span>
+							<div class="flex" role="group" aria-label={i18n(I18nKey.bannerCarousel)}>
+								{#each modes as [mode, label]}
+									<button class="px-2 h-8 rounded-md" class:bg-(--btn-regular-bg-active)={mode === carouselMode}
+										aria-pressed={mode === carouselMode} onclick={() => setCarouselMode(mode)}>{label}</button>
+								{/each}
+							</div>
+						</div>
+						<p class="text-xs mt-1 opacity-80">{i18n(I18nKey.bannerCarouselHint)}</p>
+					</div>
+				{/if}
 				{#if isBannerTitleSwitchable}
 				<button
 					class="w-full btn-regular rounded-md py-2 px-3 flex items-center gap-3 text-left active:scale-95 transition-all relative overflow-hidden"

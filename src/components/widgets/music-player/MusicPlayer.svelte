@@ -202,7 +202,7 @@ onDestroy(() => {
 </script>
 
 {#if shouldRenderFloatingUi}
-	{#if state.showError}
+	{#if state.showError && !(useFabEntry && state.isExpanded)}
 		<div class="fixed bottom-20 right-4 z-60 max-w-sm">
 			<div
 				class="bg-red-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-slide-up"
@@ -213,6 +213,7 @@ onDestroy(() => {
 				/>
 				<span class="text-sm flex-1">{state.errorMessage}</span>
 				<button
+					aria-label="关闭音乐错误提示"
 					onclick={hideError}
 					class="text-white/80 hover:text-white transition-colors"
 				>
@@ -315,7 +316,7 @@ onDestroy(() => {
 	<style>
 		.music-player-fab-anchor {
 			right: var(--fab-group-right, 1.5rem);
-			bottom: calc(
+			--music-bottom: calc(
 				var(--fab-group-bottom, 10rem) +
 					(
 						var(--fab-button-size, 3rem) *
@@ -326,6 +327,7 @@ onDestroy(() => {
 							(var(--fab-visible-count, 1) - 1)
 					)
 			);
+			bottom: var(--music-bottom);
 			width: 0;
 			height: 0;
 			pointer-events: none;
@@ -338,6 +340,19 @@ onDestroy(() => {
 			transform-origin: bottom right;
 			pointer-events: auto;
 			will-change: transform, opacity;
+		}
+
+		:global(body:has(.floating-toc-panel.show, #search-panel:not([inert]), #mobile-toc-panel:not([inert]), #display-setting:not([inert]))) .music-player-fab-anchor {
+			visibility: hidden;
+		}
+
+		/* Short viewports need the full height beside the floating buttons.
+		   All other sizes inherit offsets from FloatingControls. */
+		@media (max-height: 540px) {
+			.music-player-fab-anchor {
+				right: calc(var(--fab-group-right) + var(--fab-button-size) + .75rem);
+				bottom: .25rem;
+			}
 		}
 
 		.orb-player-container {
@@ -476,26 +491,6 @@ onDestroy(() => {
 		}
 
 		@media (width < 768px) {
-			.music-player-fab-anchor {
-				right: var(--fab-group-right, 0.75rem) !important;
-				bottom: calc(
-					var(--fab-group-bottom, 5rem) +
-						(
-							var(--fab-button-size, 2.75rem) *
-								var(--fab-visible-count, 1)
-						) +
-						(
-							var(--fab-group-gap, 0.5rem) *
-								(var(--fab-visible-count, 1) - 1)
-						)
-				) !important;
-			}
-
-			.music-player-fab-shell {
-				right: 0 !important;
-				bottom: 0.75rem !important;
-			}
-
 			.music-player {
 				width: 280px !important;
 				min-width: 280px !important;
@@ -535,26 +530,6 @@ onDestroy(() => {
 		}
 
 		@media (width < 480px) {
-			.music-player-fab-anchor {
-				right: var(--fab-group-right, 0.5rem) !important;
-				bottom: calc(
-					var(--fab-group-bottom, 4.5rem) +
-						(
-							var(--fab-button-size, 2.5rem) *
-								var(--fab-visible-count, 1)
-						) +
-						(
-							var(--fab-group-gap, 0.5rem) *
-								(var(--fab-visible-count, 1) - 1)
-						)
-				) !important;
-			}
-
-			.music-player-fab-shell {
-				right: 0 !important;
-				bottom: 0.75rem !important;
-			}
-
 			.music-player {
 				width: 260px !important;
 				min-width: 260px !important;

@@ -1,0 +1,43 @@
+---
+import { Icon } from "astro-icon/components";
+
+const controls = [
+	["size", "正文字号", 90, 140, 5, 100],
+	["leading", "行距", 1.4, 2.3, 0.05, 1.75],
+	["code", "代码字号", 85, 135, 5, 100],
+	["width", "专注宽度", 640, 1200, 40, 960],
+] as const;
+---
+
+<div class="reading-tools" data-pagefind-ignore>
+	<button type="button" data-reader="focus" aria-pressed="false" aria-label="专注阅读" title="专注阅读">
+		<Icon name="material-symbols:fullscreen-rounded" />
+		<span>专注</span>
+	</button>
+	<button type="button" data-reader="settings" aria-label="阅读设置" aria-haspopup="dialog" title="阅读设置">
+		<Icon name="material-symbols:format-size-rounded" />
+		<span>阅读设置</span>
+	</button>
+	<dialog id="reading-prefs" class="article-dialog" aria-labelledby="reading-title">
+		<form method="dialog">
+			<header>
+				<strong id="reading-title">阅读设置</strong>
+				<button type="submit" class="btn-plain" aria-label="关闭阅读设置"><Icon name="material-symbols:close-rounded" /></button>
+			</header>
+			{controls.map(([name, label, min, max, step, value]) => (
+				<label>
+					<span>{label}</span>
+					<input type="range" name={name} min={min} max={max} step={step} value={value} />
+					<output data-value={name}></output>
+				</label>
+			))}
+			<label><span>暖色纸张</span><input name="paper" type="checkbox" /></label>
+			<label><span>显示公式编号</span><input name="numbers" type="checkbox" /></label>
+			<div class="reading-actions">
+				<button type="button" data-reader="reset" class="btn-plain">恢复默认</button>
+				<button type="button" data-reader="print" class="btn-regular">打印 / PDF</button>
+				<button type="button" data-reader="focus" class="btn-regular" aria-pressed="false">专注阅读</button>
+			</div>
+		</form>
+	</dialog>
+</div>

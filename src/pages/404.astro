@@ -7,6 +7,8 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 ---
 
 <MainGridLayout
+	noIndex
+	canonicalUrl={new URL("404.html", Astro.site ?? Astro.url).href}
 	title={i18n(I18nKey.notFound)}
 	description={i18n(I18nKey.notFoundDescription)}
 >

@@ -29,14 +29,27 @@ const config = {
 			if (window.twikoo?.init) return window.twikoo;
 			if (loading) return loading;
 
+			// Twikoo 在脚本执行时向 head 注入组件和表单样式，只注入一次。
+			// Swup 切换 head 时会移除它们。让这组样式与脚本同在常驻区域。
+			const before = new Set(document.head.querySelectorAll("style"));
 			const script = document.createElement("script");
 			script.src = "/assets/js/twikoo.all.min.js";
 			script.async = true;
 			script.setAttribute("data-swup-ignore-script", "");
 			loading = new Promise((resolve, reject) => {
 				script.onload = () => {
-					if (window.twikoo?.init) resolve(window.twikoo);
-					else reject(new Error("Twikoo API unavailable"));
+					if (!window.twikoo?.init) {
+						reject(new Error("Twikoo API unavailable"));
+						return;
+					}
+					const styles = Array.from(document.head.querySelectorAll("style")).filter(
+						(style) => !before.has(style) && /\.(?:twikoo\b|tk-|el-)/.test(style.textContent),
+					);
+					for (const style of styles) {
+						style.setAttribute("data-twikoo-style", "");
+						document.body.appendChild(style);
+					}
+					resolve(window.twikoo);
 				};
 				script.onerror = () => reject(new Error("Failed to load Twikoo"));
 				// 避开 Swup 替换的 main 和 head。
@@ -101,5 +114,16 @@ const config = {
 	.twikoo-container {
 		display: block;
 		min-height: 200px;
+	}
+
+	/* 第三方样式延迟生效时，头像也不能撑满评论卡片。 */
+	.twikoo-container :global(.tk-avatar) {
+		flex: 0 0 auto;
+		max-width: 2.5rem;
+		max-height: 2.5rem;
+	}
+	.twikoo-container :global(.tk-avatar svg) {
+		max-width: 100%;
+		max-height: 2.5rem;
 	}
 </style>

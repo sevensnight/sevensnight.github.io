@@ -41,6 +41,12 @@ const first = texts[0] ?? "";
 			const output = this.querySelector("span");
 			if (!output || !texts.length) return;
 
+			// Keep a single Text node. Replacing a child on every character
+			// invalidates ancestor :has() selectors across long articles.
+			const line = output.firstChild instanceof Text
+				? output.firstChild
+				: output.appendChild(document.createTextNode(""));
+
 			const speed = Number(this.dataset.speed);
 			const deleteSpeed = Number(this.dataset.deleteSpeed);
 			const pause = Number(this.dataset.pauseTime);
@@ -51,7 +57,7 @@ const first = texts[0] ?? "";
 			const type = () => {
 				const text = texts[index];
 				count += deleting ? -1 : 1;
-				output.textContent = text.slice(0, count);
+				line.data = text.slice(0, count);
 				let delay = deleting ? deleteSpeed : speed;
 				if (!deleting && count >= text.length) {
 					if (texts.length === 1) return;
@@ -67,7 +73,7 @@ const first = texts[0] ?? "";
 			const disconnect = observeMotion(this, (visible, reduced) => {
 				clearTimeout(timer);
 				if (reduced) {
-					output.textContent = texts[index];
+					line.data = texts[index];
 					count = texts[index].length;
 					deleting = texts.length > 1;
 				} else if (visible) {
@@ -78,7 +84,7 @@ const first = texts[0] ?? "";
 						type();
 					}
 				}
-			});
+			}, 0.15);
 			this.stop = () => {
 				clearTimeout(timer);
 				disconnect();

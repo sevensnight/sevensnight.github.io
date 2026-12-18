@@ -80,15 +80,14 @@ html.is-animating .transition-swup-fade {
   }
 }
 
-/* 页面加载动画 */
+/* Only fill the delay. After entry, release the animation's layers, which
+   can otherwise be as tall as the entire article and both sidebars. */
 .onload-animation {
-  opacity: 0;
-  animation: fade-in-up var(--transition-duration) ease-out forwards;
+  animation: fade-in-up var(--transition-duration) ease-out backwards;
 }
 
 .onload-animation-fade-in {
-  opacity: 0;
-  animation: fade-in var(--transition-duration) ease-in forwards;
+  animation: fade-in var(--transition-duration) ease-in backwards;
 }
 
 /* 渐进式动画延迟 */
@@ -144,14 +143,8 @@ html.is-animating .transition-swup-fade {
   transform: translateX(0);
 }
 
-/* 性能优化 */
-.transition-main,
-.transition-leaving,
-.onload-animation,
-.transition-slide-in,
-.card-animation {
-  transform: translateZ(0);
-  will-change: transform;
+html.is-changing :is(.transition-main, .transition-leaving) {
+  will-change: transform, opacity;
 }
 
 /* GPU 加速优化 - 用于 wave 等重型动画 */
@@ -192,22 +185,10 @@ html.is-animating .transition-swup-fade {
 }
 
 /* 主题切换期间禁用复杂动画 */
-.is-theme-transitioning .waves > .parallax use,
+.is-theme-transitioning #header-waves .wave-layer,
 .is-theme-transitioning .sakura-canvas,
 .is-theme-transitioning .animation-element {
   animation-play-state: paused !important;
-}
-
-/* 移动端性能优化 */
-@media (width < 768px) {
-  .transition-main,
-  .transition-leaving,
-  .onload-animation,
-  .transition-slide-in,
-  .card-animation {
-    -webkit-transform: translateZ(0);
-    transform: translateZ(0);
-  }
 }
 
 /* 减少动画的用户偏好设置 */
@@ -218,7 +199,7 @@ html.is-animating .transition-swup-fade {
   .transition-slide-in,
   .card-animation,
   .nav-animation,
-  .waves > .parallax use,
+  #header-waves .wave-layer,
   .sakura-canvas,
   .animation-element {
     animation-duration: 0.01ms !important;

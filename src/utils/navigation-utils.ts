@@ -1,3 +1,4 @@
+import { dataSaver } from "../scripts/motion";
 /**
  * 导航工具函数
  * 提供统一的页面导航功能，支持 Swup 无刷新跳转
@@ -149,25 +150,12 @@ function isSameOrigin(url: string): boolean {
 }
 
 /**
- * 检查网络状态是否为慢速连接
- */
-function isSlowConnection(): boolean {
-	const conn = (
-		navigator as unknown as { connection?: { effectiveType: string } }
-	).connection;
-	if (!conn) {
-		return false;
-	}
-	return conn.effectiveType === "2g" || conn.effectiveType === "slow-2g";
-}
-
-/**
  * 初始化链接预加载功能
  * 使用 IntersectionObserver 观察视口内的链接，在进入视野时预加载
  */
 export function initLinkPreloading(): void {
 	// 如果 Swup 不可用或用户偏好减少动画，不进行预加载
-	if (!isSwupReady() || isSlowConnection()) {
+	if (!isSwupReady() || dataSaver()) {
 		return;
 	}
 

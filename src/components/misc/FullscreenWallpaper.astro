@@ -134,7 +134,7 @@ const blurAmount = config.blur || 0;
 </div>
 
 <script>
-	import { observeMotion } from "../../scripts/motion";
+	import { observeCarousel } from "../../scripts/motion";
 
 	// 透明壁纸模式才需要这个图层。隐藏时不创建图片，也不运行后台轮播。
 	const layer = document.querySelector<HTMLElement>("[data-fullscreen-wallpaper]");
@@ -214,7 +214,7 @@ const blurAmount = config.blur || 0;
 			}
 		}
 
-		observeMotion(layer, (inView, reduce) => {
+		observeCarousel(layer, (inView, reduce) => {
 			visible = inView;
 			reduced = reduce;
 			refresh();

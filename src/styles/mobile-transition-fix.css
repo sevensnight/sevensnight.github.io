@@ -6,17 +6,8 @@
 
 /* 移动端页面切换性能优化 */
 @media (width < 768px) {
-  /* 为所有动画元素添加硬件加速 */
-  .transition-main,
-  .transition-leaving,
-  .onload-animation,
-  .transition-slide-in,
-  .card-animation,
-  .nav-animation,
-  #dynamic-sidebar,
-  .widget-container {
-    -webkit-transform: translateZ(0);
-    transform: translateZ(0);
+  /* 侧栏只在切页时需要独立合成。 */
+  html.is-changing :is(#dynamic-sidebar, .widget-container) {
     will-change: transform, opacity;
   }
 
@@ -56,12 +47,6 @@
   /* 优化网格布局切换 */
   #main-grid {
     transition: all 0.3s ease-in-out;
-  }
-
-  /* 防止图片加载时的闪烁 */
-  img {
-    -webkit-transform: translateZ(0);
-    transform: translateZ(0);
   }
 
   /* 优化滚动行为 */

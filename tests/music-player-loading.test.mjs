@@ -6,6 +6,10 @@ const storeSource = await readFile(
 	new URL("../src/stores/musicPlayerStore.ts", import.meta.url),
 	"utf8",
 );
+const playlistSource = await readFile(
+	new URL("../src/components/widgets/music-player/playlist-source.ts", import.meta.url),
+	"utf8",
+);
 const constantsSource = await readFile(
 	new URL(
 		"../src/components/widgets/music-player/constants.ts",
@@ -103,13 +107,16 @@ describe("Music player media loading boundary", () => {
 		assert.match(pause, /this\.resetErrorRetryBudget\(\)/);
 	});
 
-	it("uses a real fallback URL when external playlists omit cover art", () => {
+	it("uses the published avatar when external playlists omit cover art", async () => {
 		assert.match(
 			constantsSource,
-			/DEFAULT_COVER_URL\s*=\s*"\/favicon\/favicon\.ico"/,
+			/DEFAULT_COVER_URL\s*=\s*"\/favicon\/avatar-64\.png"/,
 		);
+		const fallback = await readFile(new URL("../public/favicon/avatar-64.png", import.meta.url));
+		assert.equal(fallback.readUInt32BE(16), 64);
+		assert.equal(fallback.readUInt32BE(20), 64);
 		assert.match(
-			storeSource,
+			playlistSource,
 			/cover:\s*\(song\.pic as string \| undefined\) \|\| DEFAULT_COVER_URL/,
 		);
 		for (const source of [

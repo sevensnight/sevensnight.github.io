@@ -12,6 +12,7 @@ const [, script] = source.match(/<script is:inline>([\s\S]*?)<\/script>/);
 
 function setup() {
 	const scripts = [];
+	const styles = [];
 	const calls = [];
 	const window = { location: { pathname: "/" } };
 	const elements = new Map();
@@ -27,6 +28,9 @@ function setup() {
 			},
 		},
 		document: {
+			head: {
+				querySelectorAll: () => styles.slice(),
+			},
 			body: { appendChild: (node) => scripts.push(node) },
 			createElement: () => ({
 				setAttribute(name, value) {
@@ -52,6 +56,7 @@ function setup() {
 	};
 	return {
 		scripts,
+		styles,
 		calls,
 		visit(pathname) {
 			window.location.pathname = pathname;
@@ -88,6 +93,28 @@ it("ignores stale observer callbacks after leaving an unseen comment area", () =
 	assert.ok(observer.disconnected);
 	page.show();
 	assert.equal(app.scripts.length, 0);
+});
+
+it("retains Twikoo styles across Swup head replacement without moving site styles", async () => {
+	const app = setup();
+	const earlier = { textContent: ".el-button { color: red }" };
+	app.styles.push(earlier);
+	const first = app.visit("/MT19937/");
+	first.show();
+	const injected = [".tk-avatar", ".el-textarea", ".twikoo"].map((selector) => ({
+		textContent: selector + " { display: block }",
+		setAttribute(name, value) { this[name] = value; },
+	}));
+	app.styles.push(...injected, { textContent: ".page-title {}" });
+	await app.finishLoading();
+	assert.deepEqual(app.scripts.slice(1), injected);
+	assert.ok(injected.every((style) => style["data-twikoo-style"] === ""));
+	app.styles.length = 0;
+	first.leave();
+	app.visit("/other/").show();
+	await setImmediate();
+	assert.equal(app.scripts.length, 4);
+	assert.equal(app.calls.length, 2);
 });
 
 it("shares a lazy request across Swup visits and mounts only the current page", async () => {

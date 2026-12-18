@@ -1,52 +1,8 @@
 import Key from "../../../../i18n/i18nKey";
 import { i18n } from "../../../../i18n/translation";
 import { LOCAL_PLAYLIST } from "../constants";
+import { fetchOnlinePlaylist } from "../playlist-source";
 import type { RepeatMode, Song } from "../types";
-
-/**
- * Meting API song response structure
- * Based on https://github.com/metowolf/MetingJS
- */
-interface MetingSong {
-	id?: number | string;
-	name?: string;
-	title?: string;
-	artist?: string;
-	author?: string;
-	duration?: number | string;
-	pic?: string;
-	url?: string;
-}
-
-/**
- * Convert Meting API song to internal Song type
- */
-function convertMetingSong(song: MetingSong): Song {
-	const title = song.name ?? song.title ?? i18n(Key.unknownSong);
-	const artist = song.artist ?? song.author ?? i18n(Key.unknownArtist);
-	let dur = song.duration ?? 0;
-	if (typeof dur === "string") {
-		dur = Number.parseInt(dur, 10);
-	}
-	if (dur > 10000) {
-		dur = Math.floor(dur / 1000);
-	}
-	if (!Number.isFinite(dur) || dur <= 0) {
-		dur = 0;
-	}
-
-	return {
-		id:
-			typeof song.id === "string"
-				? Number.parseInt(song.id, 10)
-				: (song.id ?? 0),
-		title,
-		artist,
-		cover: song.pic ?? "",
-		url: song.url ?? "",
-		duration: dur,
-	};
-}
 
 export interface PlaylistState {
 	playlist: Song[];
@@ -124,28 +80,19 @@ export async function fetchMetingPlaylist(
 	onLoadEnd: () => void,
 	showError: (message: string) => void,
 ): Promise<void> {
-	if (!meting_api || !meting_id) {
-		return;
-	}
-
+	if (!meting_id) return;
 	onLoadStart();
-	const apiUrl = meting_api
-		.replace(":server", meting_server)
-		.replace(":type", meting_type)
-		.replace(":id", meting_id)
-		.replace(":auth", "")
-		.replace(":r", Date.now().toString());
-
 	try {
-		const res = await fetch(apiUrl);
-		if (!res.ok) {
-			throw new Error("meting api error");
-		}
-		const list: MetingSong[] = await res.json();
-		state.playlist = list.map(convertMetingSong);
-		onLoadEnd();
-	} catch (_e) {
+		state.playlist = await fetchOnlinePlaylist(
+			meting_api,
+			meting_server,
+			meting_type,
+			meting_id,
+		);
+		state.currentIndex = 0;
+	} catch {
 		showError(i18n(Key.musicPlayerErrorPlaylist));
+	} finally {
 		onLoadEnd();
 	}
 }

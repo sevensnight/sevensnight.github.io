@@ -1,0 +1,99 @@
+<script lang="ts">
+import { tick } from "svelte";
+import { activeLine, getLyrics, type LyricLine } from "./lyrics";
+
+const { source, time, onSeek }: {
+	source: string;
+	time: number;
+	onSeek: (time: number) => void;
+} = $props();
+
+let status = $state<"loading" | "ready" | "failed">("loading");
+let retry = $state(0);
+let lines = $state.raw<LyricLine[]>([]);
+let current = $derived(activeLine(lines, time));
+let panel: HTMLDivElement;
+let follow = $state(true);
+let lastSource = "";
+
+$effect(() => {
+	const address = source;
+	void retry;
+	const controller = new AbortController();
+	let disposed = false;
+	lastSource = address;
+	follow = true;
+	lines = [];
+	status = "loading";
+	const timeout = setTimeout(() => controller.abort(), 8000);
+	getLyrics(address, controller.signal).then((result) => {
+		if (disposed) return;
+		lines = result;
+		status = "ready";
+	}).catch(() => {
+		if (!disposed) status = "failed";
+	}).finally(() => clearTimeout(timeout));
+	return () => {
+		disposed = true;
+		clearTimeout(timeout);
+		controller.abort();
+	};
+});
+
+$effect(() => {
+	const index = current;
+	const address = source;
+	if (!follow || index < 0) return;
+	tick().then(() => {
+		if (!panel?.isConnected || address !== lastSource || !follow) return;
+		const line = panel.querySelector<HTMLElement>('[aria-current="true"]');
+		if (line) panel.scrollTop = line.offsetTop - (panel.clientHeight - line.offsetHeight) / 2;
+	});
+});
+</script>
+
+{#if status === "loading"}
+	<p class="lyrics-status" role="status">正在加载歌词…</p>
+{:else if status === "failed"}
+	<div class="lyrics-status" role="status">歌词暂时无法加载 <button class="btn-regular rounded-lg px-2 py-1" onclick={() => retry++}>重试</button></div>
+{:else if !lines.length}
+	<p class="lyrics-status" role="status">这首歌暂无同步歌词</p>
+{:else}
+	<div class="lyric-lines" bind:this={panel} onwheel={() => follow = false} ontouchmove={() => follow = false}>
+		{#each lines as line, i}
+			<button type="button" aria-current={current === i ? "true" : undefined}
+				onclick={() => { onSeek(line.time); follow = true; }}>{line.text}</button>
+		{/each}
+	</div>
+	{#if !follow}
+		<button type="button" class="btn-plain w-full h-8 text-sm" onclick={() => follow = true}>回到当前歌词</button>
+	{/if}
+{/if}
+
+<style>
+	.lyric-lines {
+		position: relative;
+		max-height: min(14rem, 26dvh);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+	}
+	.lyric-lines button {
+		display: block;
+		width: 100%;
+		border-radius: .65rem;
+		padding: .5rem;
+		font-size: .92rem;
+		color: var(--content-meta);
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+		line-height: 1.55;
+	}
+	.lyric-lines button[aria-current=true] {
+		color: var(--btn-content);
+		background: var(--btn-regular-bg);
+		font-weight: 600;
+	}
+	.lyric-lines button:hover { color: var(--primary); }
+	.lyrics-status { text-align: center; font-size: .88rem; padding: 1.25rem 0; color: var(--content-meta); }
+</style>

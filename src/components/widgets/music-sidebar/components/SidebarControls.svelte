@@ -15,6 +15,10 @@ interface Props {
 	onNext: () => void;
 	onTogglePlay: () => void;
 	onTogglePlaylist: () => void;
+	canSkip?: boolean;
+	mode?: string;
+	drawer?: "lyrics" | "queue" | null;
+	onToggleLyrics?: () => void;
 }
 
 const {
@@ -27,6 +31,10 @@ const {
 	onNext,
 	onTogglePlay,
 	onTogglePlaylist,
+	canSkip = true,
+	mode = "播放模式",
+	drawer,
+	onToggleLyrics,
 }: Props = $props();
 
 const repeatIcon = $derived(
@@ -45,17 +53,25 @@ const modeActive = $derived(isShuffled || repeatMode > 0);
 		class="icon-btn mode-btn"
 		class:active-mode={modeActive}
 		onclick={() => onToggleMode?.()}
-		aria-label="Repeat mode"
+		aria-label={"切换播放模式，当前" + mode}
+		title={mode}
 	>
 		<Icon icon={repeatIcon} class="text-xl" />
 	</button>
-	<PrevButton onclick={onPrev} disabled={false} />
+	<PrevButton onclick={onPrev} disabled={!canSkip} />
 	<PlayButton {isPlaying} {isLoading} onclick={onTogglePlay} />
-	<NextButton onclick={onNext} disabled={false} />
+	<NextButton onclick={onNext} disabled={!canSkip} />
+	{#if onToggleLyrics}
+		<button class="icon-btn lyrics-btn" class:active-mode={drawer === "lyrics"} aria-label="同步歌词" title="同步歌词"
+			aria-expanded={drawer === "lyrics"} onclick={onToggleLyrics}>词</button>
+	{/if}
 	<button
 		class="icon-btn list-btn"
+		class:active-mode={drawer === "queue"}
 		onclick={onTogglePlaylist}
-		aria-label="Playlist"
+		aria-label="播放列表"
+		title="播放列表"
+		aria-expanded={drawer === undefined ? undefined : drawer === "queue"}
 	>
 		<Icon icon="material-symbols:queue-music-rounded" />
 	</button>
@@ -67,7 +83,7 @@ const modeActive = $derived(isShuffled || repeatMode > 0);
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.25rem;
-		margin-top: 0.75rem;
+		margin-top: 0.15rem;
 		padding-inline: 0.125rem;
 		flex-wrap: nowrap;
 	}
@@ -94,13 +110,16 @@ const modeActive = $derived(isShuffled || repeatMode > 0);
 	}
 
 	.mode-btn,
-	.list-btn {
+	.list-btn, .lyrics-btn {
 		color: var(--content-meta);
 	}
 
 	.active-mode {
 		color: var(--primary);
 	}
+	.lyrics-btn { font-size: 1rem; font-weight: 600; }
+	.icon-btn:focus-visible { outline: 2px solid var(--primary); border-radius: .6rem; }
+	.controls-row :global(button:disabled) { opacity: .45; cursor: default; }
 
 	.controls-row :global(button) {
 		flex-shrink: 0;

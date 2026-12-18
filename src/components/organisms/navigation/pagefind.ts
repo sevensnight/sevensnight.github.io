@@ -1,23 +1,76 @@
 import type { SearchResult } from "@/global";
 
+interface SearchOptions {
+	category?: string;
+	newest?: boolean;
+}
+
 interface Pagefind {
-	search(text: string): Promise<{
+	search(
+		text: string,
+		options?: {
+			filters?: { category: string };
+			sort?: { date: "desc" };
+		},
+	): Promise<{
 		results: { data(): Promise<SearchResult> }[];
 	}>;
 }
 
-/** 多次输入共用初始化请求，失效的查询不再请求结果详情。 */
-export function createSearch(load: () => Promise<Pagefind>) {
+export interface SearchPage {
+	total: number;
+	read(offset: number, count: number): Promise<SearchResult[]>;
+}
+
+/** 提交查询只获取匹配项，滚动下一页时再按需解压详情。 */
+export function createPagedSearch(load: () => Promise<Pagefind>) {
 	let pending: Promise<Pagefind> | undefined;
-	return async (text: string, signal: AbortSignal) => {
+	return async (
+		text: string,
+		signal: AbortSignal,
+		options: SearchOptions = {},
+	): Promise<SearchPage | undefined> => {
 		pending ??= load().catch((error) => {
 			pending = undefined;
 			throw error;
 		});
 		const api = await pending;
-		if (signal.aborted) return [];
-		const response = await api.search(text);
-		if (signal.aborted) return [];
-		return Promise.all(response.results.map((item) => item.data()));
+		if (signal.aborted) return;
+		const { results } = await api.search(text, {
+			...(options.category ? { filters: { category: options.category } } : {}),
+			...(options.newest ? { sort: { date: "desc" } } : {}),
+		});
+		if (signal.aborted) return;
+		return {
+			total: results.length,
+			async read(offset, count) {
+				if (signal.aborted) return [];
+				const matches = await Promise.all(
+					results.slice(offset, offset + count).map((item) => item.data()),
+				);
+				return signal.aborted ? [] : matches;
+			},
+		};
 	};
+}
+
+export function createSearch(load: () => Promise<Pagefind>) {
+	const search = createPagedSearch(load);
+	return async (text: string, signal: AbortSignal) => {
+		const page = await search(text, signal);
+		return page ? page.read(0, page.total) : [];
+	};
+}
+
+export function recentQueries(items: unknown, latest = ""): string[] {
+	const list: unknown[] = Array.isArray(items) ? items : [];
+	const unique = new Map<string, string>();
+	for (const item of [latest, ...list]) {
+		if (typeof item !== "string") continue;
+		const value = item.trim();
+		const key = value.toLowerCase();
+		if (value && value.length <= 80 && !unique.has(key)) unique.set(key, value);
+		if (unique.size === 5) break;
+	}
+	return [...unique.values()];
 }

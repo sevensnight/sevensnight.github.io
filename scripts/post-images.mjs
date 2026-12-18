@@ -59,12 +59,21 @@ export async function preparePostImages({ dir, logger }) {
 
 	for (const file of await glob("**/*.html", { cwd: root, absolute: true })) {
 		const html = await readFile(file, "utf8");
-		if (!html.includes('src="/images/')) continue;
+		if (!html.includes('src="/images/') && !html.includes("image-grid__link")) continue;
 		const images = parse(html).querySelectorAll(".custom-md img");
 		const parts = [];
 		let start = 0;
 		for (const image of images) {
 			const src = image.getAttribute("src");
+			// Astro rewrites the image in a generated gallery, but not its parent link.
+			// Point that link at the full-size emitted image for JS and native navigation.
+			const link = image.closest("a.image-grid__link");
+			if (link && src?.startsWith("/_astro/") && image.hasAttribute("data-astro-image")) {
+				link.setAttribute("href", src);
+				parts.push(html.slice(start, link.range[0]), link.outerHTML);
+				start = link.range[1];
+				continue;
+			}
 			const path = src && imagePath(src);
 			if (!path || image.hasAttribute("srcset") || image.hasAttribute("data-no-enhance")
 				|| image.closest("picture, .image-grid, .card-wiki-link, [data-no-enhance]")) continue;

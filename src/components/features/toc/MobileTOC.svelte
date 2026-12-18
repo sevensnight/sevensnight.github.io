@@ -1,6 +1,9 @@
 <script lang="ts">
 import Icon from "@iconify/svelte";
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
+import { SvelteSet } from "svelte/reactivity";
+import { currentHeading } from "../../../scripts/reading-position";
+import { outline, outlineVisibility, revealItem } from "./utils/outline";
 
 import I18nKey from "../../../i18n/i18nKey";
 import { i18n } from "../../../i18n/translation";
@@ -18,6 +21,15 @@ import type { TOCItem } from "./types/toc";
 let tocItems: TOCItem[] = $state([]);
 let postItems: PostItem[] = $state([]);
 let activeId = $state("");
+let query = $state("");
+let rows = $derived(outline(tocItems));
+const collapsed = new SvelteSet<number>();
+let visible = $derived(outlineVisibility(rows, collapsed, query));
+
+function toggleAll() {
+	if (collapsed.size) collapsed.clear();
+	else rows.forEach((row, i) => { if (row.branch) collapsed.add(i); });
+}
 let isHomePage = $state(false);
 
 // 目录关闭时无需测量文章中每个标题的位置。
@@ -27,6 +39,7 @@ let frame = 0;
 const togglePanel = async () => {
 	if (document.getElementById("mobile-toc-switch")?.getAttribute("aria-expanded") !== "true") init();
 	await panelManager.togglePanel("mobile-toc-panel");
+	updateActiveHeading(true);
 };
 
 const setPanelVisibility = async (show: boolean): Promise<void> => {
@@ -43,16 +56,23 @@ const navigateToPost = (url: string) => {
 	navigateToPage(url);
 };
 
-function updateActiveHeading() {
-	let current = "";
-	for (const heading of headings) {
-		if (heading.getBoundingClientRect().top > 100) break;
-		current = heading.id;
-	}
+function updateActiveHeading(force = false) {
+	const index = currentHeading(headings, 105);
+	const current = headings[index]?.id ?? "";
+	if (!force && activeId === current) return;
 	activeId = current;
+	if (query || index < 0) return;
+	for (const parent of rows[index]?.parents ?? []) collapsed.delete(parent);
+	tick().then(() => {
+		const panel = document.querySelector<HTMLElement>("#mobile-toc-panel .toc-content");
+		const active = panel?.querySelector<HTMLElement>(".toc-item.active");
+		if (panel && active) revealItem(panel, active);
+	});
 }
 
 function init() {
+	query = "";
+	collapsed.clear();
 	isHomePage = checkIsHomePage();
 	tocItems = isHomePage ? [] : generateMobileTOC();
 	postItems = isHomePage ? generatePostItems() : [];
@@ -100,30 +120,6 @@ onMount(() => {
 	};
 });
 
-const getLevelPadding = (level: number): string => {
-	const base = "12px";
-	const levelPadding: Record<number, string> = {
-		1: "12px",
-		2: "28px",
-		3: "36px",
-		4: "44px",
-		5: "52px",
-		6: "52px",
-	};
-	return levelPadding[level] || base;
-};
-
-const getActivePadding = (level: number): string => {
-	const activePadding: Record<number, string> = {
-		1: "9px",
-		2: "25px",
-		3: "33px",
-		4: "41px",
-		5: "49px",
-		6: "49px",
-	};
-	return activePadding[level] || "9px";
-};
 </script>
 
 <button
@@ -191,15 +187,28 @@ const getActivePadding = (level: number): string => {
 			<p>{i18n(I18nKey.tocEmpty)}</p>
 		</div>
 	{:else}
+		<div class="flex items-center gap-2 mb-2">
+			<input class="rounded-lg min-w-0 flex-1 h-10 px-3 text-sm bg-(--btn-plain-bg-hover)" type="search" aria-label="筛选章节" placeholder="筛选章节" bind:value={query} />
+			{#if rows.some((row) => row.branch)}
+				<button class="btn-plain rounded-lg px-2 h-10 text-sm" disabled={!!query} onclick={toggleAll}>{collapsed.size ? "全部展开" : "全部收起"}</button>
+			{/if}
+		</div>
 		<div class="toc-content">
-			{#each tocItems as item}
+			{#if !visible.some(Boolean)}<p class="text-sm p-3 text-60">没有匹配的章节</p>{/if}
+			{#each tocItems as item, i}
+				<div class="toc-row" hidden={!visible[i]} style:padding-left={item.depth * .85 + "rem"}>
+				{#if rows[i].branch}
+					<button class="toc-branch" disabled={!!query}
+						aria-label={"展开或收起 " + item.text} aria-expanded={!!query || !collapsed.has(i)}
+						onclick={() => { if (!collapsed.delete(i)) collapsed.add(i); }}></button>
+				{:else}
+					<span style="width:1.85rem;flex:none"></span>
+				{/if}
 				<button
 					onclick={() => scrollToHeading(item.id)}
 					class="toc-item level-{item.level}"
 					class:active={activeId === item.id}
-					style="padding-left: {activeId === item.id
-						? getActivePadding(item.depth + 1)
-						: getLevelPadding(item.depth + 1)}"
+					aria-current={activeId === item.id ? "location" : undefined}
 				>
 					{#if item.depth === 0}
 						<span class="badge">{item.badge}</span>
@@ -210,6 +219,7 @@ const getActivePadding = (level: number): string => {
 					{/if}
 					<span class="toc-text">{item.text}</span>
 				</button>
+				</div>
 			{/each}
 		</div>
 	{/if}
@@ -219,7 +229,7 @@ const getActivePadding = (level: number): string => {
 	.mobile-toc-panel {
 		max-height: calc(100vh - 120px);
 		overflow-y: auto;
-		background: var(--card-bg);
+		background: var(--card-bg) !important;
 		border: 1px solid var(--line-color);
 		backdrop-filter: blur(10px);
 	}
@@ -241,7 +251,14 @@ const getActivePadding = (level: number): string => {
 		gap: 4px;
 	}
 
+	.toc-content {
+		max-height: calc(100dvh - 17rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
 	.toc-item {
+		min-width: 0;
+		flex: 1;
 		display: flex;
 		align-items: center;
 		width: 100%;

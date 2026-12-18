@@ -6,34 +6,18 @@ interface Props {
 }
 
 const { currentTime, duration, onSeek }: Props = $props();
+const progress = $derived(duration > 0 ? Math.max(0, Math.min(100, currentTime / duration * 100)) : 0);
 
-const progressPercent = $derived(
-	duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0,
-);
-
-function handleClick(event: MouseEvent) {
-	const el = event.currentTarget as HTMLElement | null;
-	if (!el || duration <= 0) {
-		return;
-	}
-	const rect = el.getBoundingClientRect();
-	const percent = (event.clientX - rect.left) / rect.width;
-	const clamped = Math.max(0, Math.min(1, percent));
-	const time = clamped * duration;
-	onSeek(time);
+function format(seconds: number) {
+	return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 }
 
 function handleKeyDown(event: KeyboardEvent) {
 	if (!duration || event.altKey || event.metaKey || event.ctrlKey) return;
 	const positions: Record<string, number> = {
-		ArrowLeft: currentTime - 5,
-		ArrowDown: currentTime - 5,
-		ArrowRight: currentTime + 5,
-		ArrowUp: currentTime + 5,
-		Home: 0,
-		End: duration,
-		Enter: duration / 2,
-		" ": duration / 2,
+		ArrowLeft: currentTime - 5, ArrowDown: currentTime - 5,
+		ArrowRight: currentTime + 5, ArrowUp: currentTime + 5,
+		Home: 0, End: duration,
 	};
 	if (!Object.hasOwn(positions, event.key)) return;
 	event.preventDefault();
@@ -42,53 +26,41 @@ function handleKeyDown(event: KeyboardEvent) {
 </script>
 
 <div class="sidebar-progress-wrapper">
-	<div
-		class="sidebar-progress-bar"
-		onclick={handleClick}
-		onkeydown={handleKeyDown}
-		role="slider"
-		tabindex="0"
-		aria-label="Music progress"
-		aria-valuemin="0"
-		aria-valuemax="100"
-		aria-valuenow={progressPercent}
-	>
-		<div
-			class="sidebar-progress-fill"
-			style={`width: ${progressPercent}%`}
-		></div>
-	</div>
+	<input type="range" class="sidebar-progress-bar" aria-label="播放进度" aria-valuetext={format(currentTime) + " / " + format(duration)}
+		min="0" max={duration || 1} step="0.1" value={currentTime} disabled={!duration}
+		style:--progress={progress + "%"} oninput={(event) => onSeek(event.currentTarget.valueAsNumber)}
+		onkeydown={handleKeyDown} />
 </div>
 
 <style>
-	.sidebar-progress-wrapper {
-		margin-top: 0.15rem;
-	}
-
+	.sidebar-progress-wrapper { display: flex; align-items: center; }
 	.sidebar-progress-bar {
-		position: relative;
+		appearance: none;
+		margin: 0;
+		height: 1.65rem;
 		width: 100%;
-		height: 0.375rem;
-		border-radius: 9999px;
-		background: color-mix(
-			in srgb,
-			var(--btn-regular-bg) 80%,
-			var(--content-meta) 20%
-		);
-		overflow: hidden;
 		cursor: pointer;
+		background: linear-gradient(to right, var(--primary) var(--progress), var(--btn-regular-bg) var(--progress)) center / 100% .36rem no-repeat;
+		border-radius: .65rem;
+		accent-color: var(--primary);
+		touch-action: pan-y;
 	}
-
-	.sidebar-progress-fill {
-		height: 100%;
-		border-radius: inherit;
+	.sidebar-progress-bar::-webkit-slider-thumb {
+		appearance: none;
+		width: .85rem;
+		height: .85rem;
+		border-radius: 50%;
 		background: var(--primary);
-		transition: width 100ms linear;
-		min-width: 0;
+		border: 2px solid var(--card-bg);
+		box-shadow: 0 0 0 1px var(--primary);
 	}
-
-	.sidebar-progress-bar:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: 2px;
+	.sidebar-progress-bar::-moz-range-thumb {
+		width: .74rem;
+		height: .74rem;
+		border-radius: 50%;
+		background: var(--primary);
+		border: 2px solid var(--card-bg);
 	}
+	.sidebar-progress-bar:disabled { opacity: .55; cursor: default; }
+	.sidebar-progress-bar:focus-visible { outline: 2px solid var(--primary); }
 </style>

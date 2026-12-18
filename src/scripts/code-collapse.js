@@ -1,3 +1,5 @@
+import { attachCodeTools, initCodeTools } from "./code-tools.js";
+
 const DEFAULT_CONFIG = Object.freeze({
 	enabled: true,
 	lineThreshold: 20,
@@ -43,17 +45,20 @@ export class CodeBlockCollapser {
 		this.config = readCodeCollapseConfig(
 			document.getElementById("config-carrier"),
 		);
-		this.setupCodeBlocks();
-		this.observePageChanges();
-		document.addEventListener("astro:page-load", () => this.setupCodeBlocks());
+		initCodeTools();
+		const refresh = () => {
+			this.setupCodeBlocks();
+			this.observePageChanges();
+		};
+		refresh();
+		document.addEventListener("swup:page:view", refresh);
+		document.addEventListener("astro:page-load", refresh);
 	}
 
 	setupCodeBlocks(root = document) {
-		if (!this.config.enabled) return;
-
 		requestAnimationFrame(() => {
 			for (const codeBlock of root.querySelectorAll(".expressive-code")) {
-				if (this.processedBlocks.has(codeBlock)) continue;
+				if (this.processedBlocks.has(codeBlock) || codeBlock.closest(".code-viewer")) continue;
 				this.processedBlocks.add(codeBlock);
 				this.enhanceCodeBlock(codeBlock);
 			}
@@ -73,6 +78,7 @@ export class CodeBlockCollapser {
 			!pre ||
 			!shouldAutoCollapse(lineCount, this.config)
 		) {
+			attachCodeTools(frame, pre, lineCount, this.config.previewLines);
 			return;
 		}
 
@@ -90,6 +96,7 @@ export class CodeBlockCollapser {
 
 		const button = this.createToggleButton();
 		frame.append(button);
+		attachCodeTools(frame, pre, lineCount, this.config.previewLines);
 		this.updateButton(button, collapsed);
 		button.addEventListener("click", () => this.toggleCollapse(codeBlock, button));
 	}
@@ -120,6 +127,9 @@ export class CodeBlockCollapser {
 		codeBlock.classList.toggle("collapsed", collapsed);
 		codeBlock.classList.toggle("expanded", !collapsed);
 		this.updateButton(button, collapsed);
+		if (collapsed && codeBlock.getBoundingClientRect().top < 0) {
+			codeBlock.scrollIntoView({ behavior: "instant", block: "start" });
+		}
 		document.dispatchEvent(
 			new CustomEvent("codeBlockToggle", {
 				detail: { collapsed, element: codeBlock },
@@ -129,6 +139,8 @@ export class CodeBlockCollapser {
 
 	observePageChanges() {
 		this.observer?.disconnect();
+		const content = document.querySelector("#decrypted-content, #swup-container .custom-md");
+		if (!content) return;
 		this.observer = new MutationObserver((mutations) => {
 			for (const mutation of mutations) {
 				for (const node of mutation.addedNodes) {
@@ -137,13 +149,13 @@ export class CodeBlockCollapser {
 						node.matches(".expressive-code") ||
 						node.querySelector(".expressive-code")
 					) {
-						this.setupCodeBlocks(node.matches(".expressive-code") ? node.parentElement : node);
+						this.setupCodeBlocks(content);
 						return;
 					}
 				}
 			}
 		});
-		this.observer.observe(document.body, { childList: true, subtree: true });
+		this.observer.observe(content, { childList: true, subtree: true });
 	}
 
 	collapseAll() {

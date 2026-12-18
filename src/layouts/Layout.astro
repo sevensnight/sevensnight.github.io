@@ -24,6 +24,7 @@ import "../styles/layout-responsive.css";
 import "../styles/mobile-navbar.css";
 import "../styles/wallpaper-navbar-transparent.css";
 import "../styles/expressive-code.css";
+import "../styles/reading.css";
 import "../styles/panel-animations.css";
 
 // 导入新提取的 Head 组件
@@ -38,6 +39,8 @@ interface Props {
 	setOGTypeArticle?: boolean;
 	postSlug?: string;
 	coverImage?: string;
+	canonicalUrl?: string;
+	noIndex?: boolean;
 	layoutVariant?: "default" | "home" | "post";
 }
 
@@ -49,6 +52,8 @@ let {
 	setOGTypeArticle,
 	postSlug,
 	coverImage,
+	canonicalUrl,
+	noIndex,
 	layoutVariant = "default",
 } = Astro.props;
 
@@ -200,6 +205,8 @@ const bannerOffset =
 			title={pageTitle}
 			description={description}
 			ogImageUrl={ogImageUrl}
+			canonicalUrl={canonicalUrl}
+			noIndex={noIndex}
 			setOGTypeArticle={setOGTypeArticle}
 			configHue={configHue}
 		/>
@@ -240,9 +247,18 @@ const bannerOffset =
 			duration={siteConfig.pageProgressBar?.duration ?? 8000}
 		/>
 		<slot />
+		<div id="reading-strip" data-pagefind-ignore>
+			<button type="button" data-reader="settings" aria-haspopup="dialog">阅读设置</button>
+			<button type="button" data-reader="focus">退出专注</button>
+		</div>
+		<div id="reading-meter" aria-hidden="true"></div>
 
 		<!-- Music Player - 核心始终加载（当enable=true），UI通过showFloatingPlayer控制 -->
-		{musicPlayerConfig.enable && <MusicPlayer client:idle />}
+		{musicPlayerConfig.enable && (
+			<div id="music-player-root" class="contents" data-pagefind-ignore>
+				<MusicPlayer client:idle />
+			</div>
+		)}
 
 		<!-- Pio 看板娘组件 - 仅在进入视口时加载 -->
 		{pioConfig.enable && <Pio config={pioConfig} />}
@@ -286,21 +302,6 @@ const bannerOffset =
 			}
 		}
 
-		/* Water waves animation - GPU 加速优化 */
-		.waves > .parallax use {
-			animation: wave 25s cubic-bezier(0.5, 0.5, 0.45, 0.5) infinite;
-			transform: translateZ(0);
-			will-change: transform;
-			backface-visibility: hidden;
-		}
-		@keyframes wave {
-			0% {
-				transform: translate3d(-90px, 0, 0);
-			}
-			100% {
-				transform: translate3d(85px, 0, 0);
-			}
-		}
 	}
 	@layer utilities {
 		@media (width >= 1280px) {
@@ -333,9 +334,19 @@ const bannerOffset =
 	initSwupManager();
 </script>
 
-<!-- 基于 Mizuki 原有交互，为超过阈值的代码块自动启用折叠 -->
+<!-- 首页只读取卡片进度，进入正文后再加载阅读和代码工具。 -->
 <script>
-	import "../scripts/code-collapse.js";
+	import { paintCardProgress } from "../scripts/reading-position";
+
+	function prepareArticle() {
+		paintCardProgress();
+		if (document.querySelector("#post-container, .expressive-code")) {
+			void import("../scripts/reading");
+		}
+	}
+	prepareArticle();
+	document.addEventListener("swup:page:view", prepareArticle);
+	window.addEventListener("pageshow", (event) => { if (event.persisted) paintCardProgress(); });
 </script>
 
 <!-- 主题切换综合性能优化器（包含代码块优化、重型元素优化、性能诊断） -->

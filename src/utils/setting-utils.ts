@@ -2,6 +2,7 @@ import { DARK_MODE, DEFAULT_THEME, LIGHT_MODE } from "@constants/constants";
 
 import { fullscreenWallpaperConfig, sakuraConfig, siteConfig } from "@/config";
 import type { LIGHT_DARK_MODE, WALLPAPER_MODE } from "@/types/config";
+import { setCarouselMode } from "../scripts/motion";
 
 export function getDefaultHue(): number {
 	const fallback = "250";
@@ -19,12 +20,10 @@ export function getHue(): number {
 }
 
 export function setHue(hue: number): void {
-	localStorage.setItem("hue", String(hue));
-	const r = document.querySelector(":root") as HTMLElement;
-	if (!r) {
-		return;
-	}
-	r.style.setProperty("--hue", String(hue));
+	const value = String(hue);
+	const style = document.documentElement.style;
+	if (style.getPropertyValue("--hue") !== value) style.setProperty("--hue", value);
+	if (localStorage.getItem("hue") !== value) localStorage.setItem("hue", value);
 }
 
 export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
@@ -391,7 +390,7 @@ export function getStoredBannerCarouselEnabled(): boolean {
 }
 
 export function setBannerCarouselEnabled(enabled: boolean): void {
-	localStorage.setItem("bannerCarouselEnabled", String(enabled));
+	setCarouselMode(enabled ? "on" : "off");
 	window.dispatchEvent(
 		new CustomEvent("banner-carousel-change", { detail: { enabled } }),
 	);

@@ -29,6 +29,11 @@ const containerClasses = {
 	expanded:
 		"cover-container relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0",
 };
+
+function fallback(event: Event) {
+	const image = event.currentTarget as HTMLImageElement;
+	if (image.getAttribute("src") !== DEFAULT_COVER_URL) image.src = DEFAULT_COVER_URL;
+}
 </script>
 
 {#if size === "orb"}
@@ -86,6 +91,7 @@ const containerClasses = {
 	>
 		<img
 			src={resolveAssetUrl(cover || DEFAULT_COVER_URL)}
+			onerror={fallback}
 			alt={i18n(Key.musicPlayerCover)}
 			loading="lazy"
 			fetchpriority="low"
@@ -115,6 +121,7 @@ const containerClasses = {
 	<div class={containerClasses[size]}>
 		<img
 			src={resolveAssetUrl(cover || DEFAULT_COVER_URL)}
+			onerror={fallback}
 			alt={i18n(Key.musicPlayerCover)}
 			loading="lazy"
 			fetchpriority="low"
@@ -134,6 +141,10 @@ const containerClasses = {
 
 	.cover-container img.spinning {
 		animation-play-state: running;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cover-container img { animation: none; }
 	}
 
 	@keyframes spin-continuous {

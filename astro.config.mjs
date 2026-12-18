@@ -20,10 +20,13 @@ import remarkDirective from "remark-directive";
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 
+import { omitDuplicateBanners, publishedPages } from "./scripts/publication.mjs";
+import { prepareMusic } from "./scripts/prepare-music.mjs";
 import { subsetCjk } from "./scripts/subset-cjk.mjs";
 import {
 	expressiveCodeConfig,
 	markdownConfig,
+	musicPlayerConfig,
 	permalinkConfig,
 	siteConfig,
 } from "./src/config/index.ts";
@@ -53,6 +56,7 @@ import { remarkWikiLink } from "./src/plugins/remark-wiki-link.mjs";
 import { resolveFontMode } from "./src/utils/fontMode.ts";
 import { preparePostImages } from "./scripts/post-images.mjs";
 
+const publication = publishedPages();
 const customFontsEnabled = resolveFontMode(siteConfig) === "custom";
 
 // https://astro.build/config
@@ -196,6 +200,8 @@ export default defineConfig({
 				codeBackground: "var(--codeblock-bg)",
 				borderRadius: "0.75rem",
 				borderColor: "none",
+				// 代码块操作沿用站点字体，代码正文仍使用等宽字体。
+				uiFontFamily: "var(--font-sans)",
 				codeFontSize: "0.875rem",
 				codeFontFamily:
 					"var(--font-jetbrains-mono, ui-monospace), SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
@@ -224,7 +230,21 @@ export default defineConfig({
 		svelte({
 			preprocess: vitePreprocess(),
 		}),
-		sitemap(),
+		{
+			name: "sevensnight-indexable-pages",
+			hooks: { "astro:build:done": publication.collect },
+		},
+		sitemap({ filter: publication.filter }),
+		{
+			name: "sevensnight-free-playlist",
+			hooks: {
+				"astro:build:done": ({ dir, logger }) => prepareMusic(musicPlayerConfig, dir, logger),
+			},
+		},
+		{
+			name: "sevensnight-banner-originals",
+			hooks: { "astro:build:done": omitDuplicateBanners },
+		},
 		mdx(),
 	],
 	markdown: {

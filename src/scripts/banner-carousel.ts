@@ -1,4 +1,4 @@
-import { bannerMedia, observeMotion } from "./motion";
+import { bannerMedia, observeCarousel } from "./motion";
 
 function initCarousel(container: HTMLElement) {
 	const wrapper = container.parentElement!;
@@ -41,7 +41,7 @@ function initCarousel(container: HTMLElement) {
 	const canShow = () => visible && (home || desktop.matches);
 	const canPlay = () => canShow() && !reduced && !hovering && !touch;
 
-	async function advance(step: number) {
+	async function advance(step: number, manual = false) {
 		const track = currentTrack();
 		if (!canShow() || !track || track.frames.length < 2 || loading) return;
 		loading = true;
@@ -63,7 +63,7 @@ function initCarousel(container: HTMLElement) {
 				slot.after(next);
 			});
 			await image.decode();
-			if (!canShow() || currentTrack() !== track) return;
+			if (!canShow() || (!manual && !canPlay()) || currentTrack() !== track) return;
 			next.style.removeProperty("opacity");
 			if (!reduced) {
 				next.classList.add("banner-kb");
@@ -97,7 +97,7 @@ function initCarousel(container: HTMLElement) {
 		timer = window.setInterval(() => advance(1), interval);
 	}
 
-	observeMotion(container, (inView, reduce) => {
+	observeCarousel(container, (inView, reduce) => {
 		visible = inView;
 		reduced = reduce;
 		syncPlayback();
@@ -133,7 +133,7 @@ function initCarousel(container: HTMLElement) {
 		const dx = touch.clientX - event.changedTouches[0].clientX;
 		const dy = touch.clientY - event.changedTouches[0].clientY;
 		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-			void advance(dx > 0 ? 1 : -1);
+			void advance(dx > 0 ? 1 : -1, true);
 		}
 		touch = undefined;
 		syncPlayback();

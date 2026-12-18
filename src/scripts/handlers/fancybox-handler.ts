@@ -4,6 +4,8 @@
  */
 
 import fancyboxStyles from "../../styles/fancybox-custom.css?url";
+import { hashTarget } from "../section-link";
+import { dataSaver } from "../motion";
 import {
 	FANCYBOX_SELECTORS,
 	type FancyboxConfig,
@@ -57,13 +59,32 @@ export class FancyboxHandler {
 			return;
 		}
 
+		// 首次悬停只预热模块。绑定保留到点击时，避免与尚未完成的加载竞争。
+		const prepare = () => {
+			if (this.Fancybox) return Promise.resolve();
+			this.loading ??= this.loadFancybox().finally(() => {
+				this.loading = undefined;
+			});
+			return this.loading;
+		};
+		if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+			let timer: number | undefined;
+			const cancel = () => clearTimeout(timer);
+			document.body.addEventListener("pointerover", (event) => {
+				cancel();
+				const target = event.target;
+				if (this.Fancybox || !(target instanceof Element) || !target.closest(triggers)) return;
+				timer = window.setTimeout(() => {
+					if (!dataSaver() && target.matches(":hover")) void prepare().catch(() => {});
+				}, 160);
+			}, { signal });
+			signal.addEventListener("abort", cancel, { once: true });
+		}
+
 		// 首次点击期间保留原始触发元素，避免重放点击引发两次导航。
 		const activate = async (target?: HTMLElement, event?: MouseEvent) => {
 			try {
-				this.loading ??= this.loadFancybox().finally(() => {
-					this.loading = undefined;
-				});
-				await this.loading;
+				await prepare();
 				if (signal.aborted) return;
 				// 后续点击由 Fancybox 自己处理。
 				this.page?.abort();
@@ -73,6 +94,10 @@ export class FancyboxHandler {
 				}
 			} catch (error) {
 				console.error("[Fancybox] 加载失败", error);
+				if (!signal.aborted && target?.isConnected) {
+					const fallback = target.dataset.src || target.getAttribute("href") || target.getAttribute("src");
+					if (fallback && /^https?:$/.test(new URL(fallback, location.href).protocol)) location.assign(fallback);
+				}
 			}
 		};
 		document.body.addEventListener("click", (event) => {
@@ -88,7 +113,8 @@ export class FancyboxHandler {
 		}, { signal });
 
 		// 保留直接打开图集深链接的行为，文章标题锚点无需下载灯箱。
-		if (location.hash && document.querySelector("[data-fancybox], [data-slug]")) {
+		if (location.hash && !hashTarget() &&
+			document.querySelector("[data-fancybox], [data-slug]")) {
 			await activate();
 		}
 	}
@@ -161,7 +187,7 @@ export class FancyboxHandler {
 				...(this.l10n ? { l10n: this.l10n } : {}),
 				Lazyload: {
 					...(typeof lazyloadConfig === "object" ? lazyloadConfig : {}),
-					preload: 2,
+					preload: dataSaver() ? 0 : 2,
 				},
 			},
 		};

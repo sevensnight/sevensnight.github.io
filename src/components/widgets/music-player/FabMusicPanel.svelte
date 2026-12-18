@@ -1,144 +1,170 @@
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
-
-import type { MusicPlayerState } from "@/stores/musicPlayerStore";
+import Icon from "@iconify/svelte";
+import { onMount } from "svelte";
+import { musicPlayerConfig } from "@/config";
 import { musicPlayerStore } from "@/stores/musicPlayerStore";
-
 import SidebarControls from "../music-sidebar/components/SidebarControls.svelte";
 import SidebarCover from "../music-sidebar/components/SidebarCover.svelte";
 import SidebarPlaylist from "../music-sidebar/components/SidebarPlaylist.svelte";
 import SidebarProgress from "../music-sidebar/components/SidebarProgress.svelte";
 import SidebarTrackInfo from "../music-sidebar/components/SidebarTrackInfo.svelte";
+import Lyrics from "./Lyrics.svelte";
 
-let playerState: MusicPlayerState = $state(musicPlayerStore.getState());
-let showPlaylist = $state(false);
+let state = $state.raw(musicPlayerStore.getState());
+const officialId = !musicPlayerConfig.freeOnly && musicPlayerConfig.mode === "meting" && musicPlayerConfig.server === "netease" &&
+	musicPlayerConfig.type === "playlist" && /^\d+$/.test(musicPlayerConfig.id) ? musicPlayerConfig.id : null;
+let showOfficial = $state(false);
+let drawer = $state<"queue" | "lyrics" | null>(null);
+let mode = $derived(state.isShuffled ? "随机播放" : ["顺序播放", "单曲循环", "列表循环"][state.isRepeating]);
+let announcement = $state("");
+let announcementTimer: ReturnType<typeof setTimeout>;
 
-function handleStateUpdate(event: Event) {
-	const custom = event as CustomEvent<MusicPlayerState>;
-	if (custom.detail) {
-		playerState = custom.detail;
+function changeMode() {
+	musicPlayerStore.toggleMode();
+	announcement = mode;
+	clearTimeout(announcementTimer);
+	announcementTimer = setTimeout(() => announcement = "", 1500);
+}
+
+function escape(event: KeyboardEvent) {
+	if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open],.fancybox__container,#search-panel:not([inert]),.floating-toc-panel.show")) return;
+	if (event.target instanceof HTMLInputElement && event.target.type === "search" && event.target.value) return;
+	event.preventDefault();
+	if (showOfficial) {
+		showOfficial = false;
+	} else if (drawer) {
+		document.querySelector<HTMLButtonElement>(drawer === "queue" ? ".fab-music-panel .list-btn" : ".fab-music-panel .lyrics-btn")?.focus();
+		drawer = null;
+	} else if (state.isExpanded) {
+		musicPlayerStore.toggleExpanded();
+		document.querySelector<HTMLButtonElement>(".music-fab")?.focus({ preventScroll: true });
 	}
 }
 
 onMount(() => {
-	window.addEventListener("music-sidebar:state", handleStateUpdate);
+	const unsubscribe = musicPlayerStore.subscribe(next => { state = next; });
+	document.addEventListener("keydown", escape);
+	return () => {
+		clearTimeout(announcementTimer);
+		unsubscribe();
+		document.removeEventListener("keydown", escape);
+	};
 });
-
-onDestroy(() => {
-	if (typeof window !== "undefined") {
-		window.removeEventListener("music-sidebar:state", handleStateUpdate);
-	}
-});
-
-function togglePlay() {
-	musicPlayerStore.toggle();
-}
-
-function prev() {
-	musicPlayerStore.prev();
-}
-
-function next() {
-	musicPlayerStore.next();
-}
-
-function toggleMode() {
-	musicPlayerStore.toggleMode();
-}
-
-function togglePlaylistView() {
-	showPlaylist = !showPlaylist;
-}
-
-function playIndex(index: number) {
-	musicPlayerStore.playIndex(index);
-}
-
-function seek(time: number) {
-	musicPlayerStore.seek(time);
-}
-
-function toggleMute() {
-	musicPlayerStore.toggleMute();
-}
-
-function setVolume(volume: number) {
-	musicPlayerStore.setVolume(volume);
-}
 </script>
 
-<div
-	class="fab-music-panel card-base shadow-xl rounded-2xl p-4 w-[20rem] max-w-[80vw]"
->
+<section class="fab-music-panel card-base" id="music-controls" aria-label="音乐播放器">
+	{#if !state.isLoading && !state.playlist.length}
+		<div class="missing-queue">
+			<strong role="status">{state.errorMessage ? "暂时无法加载歌单" : "暂无可播放的歌曲"}</strong>
+			<div class="flex flex-wrap items-center gap-2">
+				<button class="btn-regular px-3 h-9 rounded-lg" onclick={() => {
+					showOfficial = false;
+					void musicPlayerStore.retryPlaylist();
+				}}>重新加载</button>
+				{#if officialId}
+					<button class="btn-regular px-3 h-9 rounded-lg" aria-expanded={showOfficial} onclick={() => showOfficial = !showOfficial}>
+						{showOfficial ? "关闭网易云播放器" : "用网易云播放"}
+					</button>
+					<a class="btn-plain rounded-lg px-2 h-9 inline-flex items-center gap-1" target="_blank" rel="noopener noreferrer" data-no-swup
+						href={"https://music.163.com/playlist?id=" + officialId}>原歌单 <Icon icon="material-symbols:open-in-new-rounded" aria-hidden="true" /></a>
+				{/if}
+			</div>
+			{#if showOfficial && officialId}
+				<iframe title="网易云音乐歌单" referrerpolicy="no-referrer"
+					src={"https://music.163.com/outchain/player?type=0&id=" + officialId + "&auto=0&height=250"}>
+				</iframe>
+				<small>收起面板会停止网易云播放器。</small>
+			{/if}
+		</div>
+	{:else}
 	<div class="fab-music-header">
-		<SidebarCover
-			currentSong={playerState.currentSong}
-			isPlaying={playerState.isPlaying}
-			isLoading={playerState.isLoading}
-		/>
+		<SidebarCover currentSong={state.currentSong} isPlaying={state.isPlaying} isLoading={state.isLoading} />
 		<SidebarTrackInfo
-			currentSong={playerState.currentSong}
-			currentTime={playerState.currentTime}
-			duration={playerState.duration}
-			volume={playerState.volume}
-			isMuted={playerState.isMuted}
-			onToggleMute={toggleMute}
-			onSetVolume={setVolume}
+			currentSong={state.currentSong} currentTime={state.currentTime} duration={state.duration}
+			volume={state.volume} isMuted={state.isMuted} onToggleMute={() => musicPlayerStore.toggleMute()}
+			onSetVolume={(amount) => musicPlayerStore.setVolume(amount)}
 		/>
 	</div>
-
-	<SidebarProgress
-		currentTime={playerState.currentTime}
-		duration={playerState.duration}
-		onSeek={seek}
-	/>
-
+	<SidebarProgress currentTime={state.currentTime} duration={state.duration} onSeek={(time) => musicPlayerStore.seek(time)} />
 	<SidebarControls
-		isPlaying={playerState.isPlaying}
-		isLoading={playerState.isLoading && !playerState.currentSong.url}
-		isShuffled={playerState.isShuffled}
-		repeatMode={playerState.isRepeating}
-		onToggleMode={toggleMode}
-		onPrev={prev}
-		onNext={next}
-		onTogglePlay={togglePlay}
-		onTogglePlaylist={togglePlaylistView}
+		isPlaying={state.isPlaying || state.willAutoPlay}
+		isLoading={state.isLoading && !state.currentSong.url}
+		isShuffled={state.isShuffled}
+		repeatMode={state.isRepeating}
+		canSkip={state.playlist.length > 1}
+		{mode}
+		{drawer}
+		onToggleMode={changeMode}
+		onPrev={() => musicPlayerStore.prev()}
+		onNext={() => musicPlayerStore.next()}
+		onTogglePlay={() => musicPlayerStore.toggle()}
+		onTogglePlaylist={() => { drawer = drawer === "queue" ? null : "queue"; }}
+		onToggleLyrics={() => { drawer = drawer === "lyrics" ? null : "lyrics"; }}
 	/>
-
-	<SidebarPlaylist
-		playlist={playerState.playlist}
-		currentIndex={playerState.currentIndex}
-		isPlaying={playerState.isPlaying}
-		show={showPlaylist}
-		onClose={togglePlaylistView}
-		onPlaySong={playIndex}
-	/>
-</div>
+	<div class="sr-only" aria-live="polite">{state.currentSong.title} {state.currentSong.artist} {mode}</div>
+	{#if announcement}
+		<span class="mode-note">{announcement}</span>
+	{/if}
+	{#if state.showError}
+		<div class="player-message" role="status">{state.errorMessage}</div>
+	{/if}
+	{#if drawer === "queue"}
+		<SidebarPlaylist
+			playlist={state.playlist} currentIndex={state.currentIndex} isPlaying={state.isPlaying}
+			show={true} onClose={() => drawer = null} onPlaySong={index => musicPlayerStore.playIndex(index)}
+		/>
+	{:else if drawer === "lyrics"}
+		<div class="lyrics-drawer">
+			<Lyrics source={state.currentSong.lyrics ?? ""} time={state.currentTime} onSeek={time => musicPlayerStore.seek(time)} />
+		</div>
+	{/if}
+	{/if}
+</section>
 
 <style>
 	.fab-music-panel {
+		position: relative;
+		width: min(22rem, calc(100vw - 2 * var(--fab-group-right, 1.5rem)));
+		padding: 1rem 1.1rem;
 		border-radius: 1.25rem;
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
-		border: 1px solid color-mix(in srgb, var(--line-color) 65%, transparent);
-		box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+		background: var(--card-bg);
+		color: var(--content-main);
+		border: 1px solid var(--line-color);
+		box-shadow: 0 12px 32px #101e401c;
+		max-height: calc(100dvh - var(--music-bottom, 12rem) - 2rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
 	}
-
-	:global(.dark) .fab-music-panel {
-		box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+	:global(.dark) .fab-music-panel { box-shadow: 0 18px 50px #0006; }
+	.fab-music-header { display: flex; align-items: center; gap: .9rem; margin-bottom: .35rem; }
+	.missing-queue { display: grid; gap: .75rem; font-size: .87rem; }
+	.missing-queue strong { font-size: 1rem; }
+	.missing-queue iframe { width: 100%; border: 0; height: 340px; border-radius: .6rem; }
+	.lyrics-drawer { border-top: 1px solid var(--line-divider); padding-top: .6rem; margin-top: .6rem; }
+	.mode-note {
+		position: absolute;
+		top: 1rem;
+		right: .9rem;
+		background: var(--btn-regular-bg);
+		color: var(--btn-content);
+		font-size: .82rem;
+		border-radius: .6rem;
+		padding: .25rem .6rem;
+		pointer-events: none;
 	}
-
-	.fab-music-header {
-		display: flex;
-		align-items: center;
-		gap: 0.8rem;
-		margin-bottom: 0.75rem;
+	.player-message {
+		color: var(--btn-content);
+		font-size: .86rem;
+		padding: .5rem .75rem;
+		border-radius: .6rem;
+		margin-top: .65rem;
+		background: var(--btn-regular-bg);
 	}
-
 	@media (width < 640px) {
-		.fab-music-panel {
-			padding: 0.9rem 0.85rem 0.9rem 0.9rem;
-			border-radius: 1rem;
-		}
+		.fab-music-panel { padding: .85rem; border-radius: 1rem; }
+	}
+	@media (max-height: 540px) {
+		.fab-music-panel { max-height: calc(100dvh - 2rem); width: min(22rem, calc(100vw - 6rem)); }
 	}
 </style>

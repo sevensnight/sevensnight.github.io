@@ -315,3 +315,157 @@
 .rehype-code-group .rcg-block > :last-child {
 	margin-bottom: 0;
 }
+
+/* 行工具栏只占用已有的上边距，长代码展开后也能随手操作。 */
+@media screen {
+	#swup-container:has(#post-container), #content-wrapper > div:has(> #post-container), #post-container {
+		overflow: clip;
+	}
+	.expressive-code { scroll-margin-top: 5rem; }
+	.expressive-code .code-tools {
+		height: 0;
+		position: sticky;
+		top: .35rem;
+		z-index: 5;
+		display: flex;
+		align-items: flex-start;
+		justify-content: flex-end;
+		gap: .35rem;
+		margin-right: .65rem;
+		transform: translateY(.6rem);
+		pointer-events: none;
+	}
+	.expressive-code .frame .code-tools button,
+	.expressive-code .frame .code-extra {
+		position: relative;
+		inset: auto;
+		pointer-events: auto;
+		border: 0;
+		border-radius: .55rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+		font-family: inherit;
+		font-size: .82rem;
+		height: 2rem;
+		min-width: 2rem;
+		background: var(--btn-regular-bg);
+		color: var(--btn-content);
+		box-shadow: 0 1px 3px #172d4a13;
+		opacity: 1;
+	}
+	.expressive-code .frame .code-tools button[hidden],
+	.expressive-code:not(.collapsed) .frame .code-extra { display: none; }
+	.expressive-code .frame .code-tools button:hover,
+	.expressive-code .frame .code-extra:hover { background: var(--btn-regular-bg-hover); }
+	.expressive-code .frame .code-extra {
+		position: absolute;
+		z-index: 3;
+		top: auto;
+		bottom: .45rem;
+		left: 50%;
+		transform: translateX(-50%);
+		padding-inline: .8rem;
+		white-space: nowrap;
+	}
+	.expressive-code .frame .code-tools [data-code-action="selected"] { padding-inline: .6rem; }
+	.expressive-code .frame .code-tools [data-code-action="menu"] { letter-spacing: .09em; }
+	@media (hover: hover) {
+		.expressive-code .frame:not(:hover, :focus-within, :has(.line-picked)) .code-tools button:not(.collapse-toggle-btn) {
+			opacity: 0;
+		}
+	}
+	@media (hover: none) {
+		.expressive-code .code-tools { transform: translateY(.15rem); margin-right: .35rem; }
+		.expressive-code .frame .code-tools button { min-width: 2.2rem; height: 2.2rem; }
+		.expressive-code .frame:not(.has-title):not(.is-terminal):has(.code-tools) { padding-top: 0; }
+		.expressive-code .frame:not(.has-title):not(.is-terminal) .code-tools + pre { padding-top: 2.65rem; }
+	}
+	.expressive-code .ec-line .gutter { cursor: pointer; user-select: none; }
+	.expressive-code .ec-line .gutter:hover .ln { color: var(--primary); }
+	.expressive-code .ec-line.line-picked {
+		background: color-mix(in srgb, var(--primary) 18%, transparent);
+		box-shadow: inset 3px 0 var(--primary);
+	}
+	.expressive-code .code-no-lines pre .ec-line { grid-template-columns: minmax(0,1fr); }
+	.expressive-code .code-no-lines pre .ec-line .gutter { display: none; }
+	.expressive-code .code-no-lines pre .ec-line .code { grid-column: 1; padding-left: 1rem; }
+	.expressive-code .frame pre:not(.wrap) .ec-line .code { white-space: pre; overflow-wrap: normal; }
+	.expressive-code .frame pre:not(.wrap) code { min-width: max-content; }
+	.expressive-code.expanded .frame pre:not(.wrap) { overflow: auto; }
+}
+.code-menu.article-dialog {
+	position: fixed;
+	margin: 0;
+	inset: auto;
+	display: none;
+	width: min(15rem, 88vw);
+	padding: .45rem;
+}
+.code-menu.article-dialog[open] { display: grid; gap: .15rem; }
+.code-menu.article-dialog::backdrop { background: #07173322; }
+.code-menu.article-dialog button { justify-content: space-between; }
+.code-menu button:hover, .code-viewer button:hover, .code-viewer button[aria-pressed=true] {
+	background: var(--btn-regular-bg);
+	color: var(--btn-content);
+}
+.code-menu button[aria-pressed=true]::after { content: "✓"; color: var(--primary); }
+.code-menu small { padding: .5rem .7rem; border-top: 1px solid var(--line-divider); opacity: .75; }
+.code-viewer.article-dialog {
+	max-width: none;
+	max-height: none;
+	width: calc(100vw - 2rem);
+	height: calc(100dvh - 2rem);
+	background: var(--codeblock-bg);
+	overflow: hidden;
+}
+.code-viewer .expressive-code, .code-viewer .expressive-code .frame {
+	height: 100%;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+}
+.code-viewer .expressive-code .frame::after { display: none; }
+.code-viewer .expressive-code .frame > header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: .35rem;
+	justify-content: flex-end;
+	padding: .4rem .75rem;
+	background: var(--card-bg);
+	font-size: .9rem;
+}
+.code-viewer header strong { text-transform: uppercase; color: var(--btn-content); margin-right: auto; }
+/* Expressive Code resets nested buttons to the browser's control font. */
+.code-viewer .frame > header button { font: inherit; }
+.code-viewer .frame header button[hidden] { display: none; }
+.code-viewer .expressive-code .frame pre {
+	flex: 1;
+	min-height: 0;
+	margin: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	border-radius: 0;
+}
+.code-viewer .frame pre code { font-size: var(--reader-code); }
+.article-dialog [data-copied], .code-tools [data-copied] { position: relative; }
+.article-dialog [data-copied]::after, .code-tools [data-copied]:not(.copy-btn)::after {
+	content: attr(data-copied);
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--btn-content);
+	background: var(--btn-regular-bg);
+	border-radius: inherit;
+}
+@media (max-width: 600px) {
+	.code-viewer.article-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+	.code-viewer .frame header button { padding: .25rem .45rem; }
+	.code-viewer header strong { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.expressive-code.auto-collapsible .frame pre { transition: none; }
+}

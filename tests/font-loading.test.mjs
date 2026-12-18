@@ -80,6 +80,20 @@ describe("Custom font loading boundary", () => {
 		);
 	});
 
+	it("keeps code controls in the site font and code in monospace", async () => {
+		const codeStyles = await readFile(
+			new URL("../src/styles/expressive-code.css", import.meta.url),
+			"utf8",
+		);
+		assert.match(astroConfig, /uiFontFamily:\s*"var\(--font-sans\)"/);
+		assert.match(astroConfig, /codeFontFamily:\s*"var\(--font-jetbrains-mono,/);
+		assert.match(codeStyles, /\.code-extra\s*\{[^}]*font-family:\s*inherit/);
+		assert.match(
+			codeStyles,
+			/\.code-viewer \.frame > header button\s*\{[^}]*font:\s*inherit/,
+		);
+	});
+
 	it("defaults older configurations without a font block to custom mode", () => {
 		assert.match(configTypes, /font\?:\s*{\s*mode\?:\s*"custom" \| "system"/);
 		assert.match(

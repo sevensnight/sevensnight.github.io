@@ -45,6 +45,7 @@ onDestroy(() => {
 	class:loading={playerState.isLoading}
 	class="music-fab btn-card"
 	aria-expanded={playerState.isExpanded}
+	aria-controls={playerState.isExpanded ? "music-controls" : undefined}
 	aria-label={ariaLabel}
 	title={ariaLabel}
 	onclick={toggleControlCenter}
@@ -124,6 +125,10 @@ onDestroy(() => {
 
 	.music-fab.loading .music-fab__icon :global(svg) {
 		font-size: 1.2rem;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.music-fab.playing::after { animation: none; }
 	}
 
 	:global(.dark) .music-fab {
