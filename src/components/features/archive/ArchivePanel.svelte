@@ -6,18 +6,20 @@ import { comparePublishedDatesDescending } from "@utils/post-date-utils";
 import { onMount } from "svelte";
 import type { ArchivePanelProps, Group, Post } from "./types";
 
-let {
-	tags = $bindable([]),
-	categories = $bindable([]),
-	sortedPosts = [],
-}: ArchivePanelProps = $props();
+const { sortedPosts }: ArchivePanelProps = $props();
+let search = $state("");
 
-const params = new URLSearchParams(window.location.search);
-tags = params.has("tag") ? params.getAll("tag") : [];
-categories = params.has("category") ? params.getAll("category") : [];
-const uncategorized = params.get("uncategorized");
-
-let groups = $state<Group[]>([]);
+// 静态 HTML 输出完整归档，挂载后再应用当前 URL 的筛选条件。
+onMount(() => {
+	const sync = () => { search = window.location.search; };
+	sync();
+	document.addEventListener("swup:page:view", sync);
+	window.addEventListener("popstate", sync);
+	return () => {
+		document.removeEventListener("swup:page:view", sync);
+		window.removeEventListener("popstate", sync);
+	};
+});
 
 function formatDate(date: Date, dateOnly: boolean) {
 	return formatDateToYYYYMMDD(date, dateOnly).slice(5);
@@ -27,7 +29,11 @@ function formatTag(tagList: string[]) {
 	return tagList.map((t) => `#${t}`).join(" ");
 }
 
-onMount(async () => {
+const groups: Group[] = $derived.by(() => {
+	const params = new URLSearchParams(search);
+	const tags = params.getAll("tag");
+	const categories = params.getAll("category");
+	const uncategorized = params.get("uncategorized");
 	let filteredPosts: Post[] = sortedPosts;
 
 	if (tags.length > 0) {
@@ -82,7 +88,7 @@ onMount(async () => {
 
 	groupedPostsArray.sort((a, b) => b.year - a.year);
 
-	groups = groupedPostsArray;
+	return groupedPostsArray;
 });
 </script>
 

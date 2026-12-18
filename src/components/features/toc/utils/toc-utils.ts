@@ -95,7 +95,7 @@ export function scrollToHeading(id: string, offset = 80): void {
 		element.getBoundingClientRect().top + window.scrollY - offset;
 	window.scrollTo({
 		top: targetTop,
-		behavior: "smooth",
+		behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
 	});
 }
 

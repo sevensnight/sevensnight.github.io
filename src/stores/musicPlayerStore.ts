@@ -43,6 +43,7 @@ class MusicPlayerStore {
 	private pendingSeekTime: number | null = null;
 	private playbackErrorCount = 0;
 	private errorRetryTimer: ReturnType<typeof setTimeout> | null = null;
+	private playlistRequest?: AbortController;
 
 	constructor() {
 		this.state = this.createInitialState();
@@ -50,7 +51,7 @@ class MusicPlayerStore {
 
 	private createInitialState(): MusicPlayerState {
 		return {
-			currentSong: { ...DEFAULT_SONG },
+			currentSong: { ...DEFAULT_SONG, title: i18n(Key.musicPlayerLoading), artist: "" },
 			playlist: [],
 			currentIndex: 0,
 			isPlaying: false,
@@ -75,8 +76,14 @@ class MusicPlayerStore {
 		return {
 			...this.state,
 			currentSong: { ...this.state.currentSong },
-			playlist: this.state.playlist.map((song) => ({ ...song })),
 		};
+	}
+
+	// 音频进度会反复广播。只在换歌单时创建只读副本，避免每次重建所有曲目。
+	private setPlaylist(tracks: Song[]): void {
+		this.state.playlist = tracks.map((track) => Object.freeze({ ...track }));
+		Object.freeze(this.state.playlist);
+		this.state.currentIndex = 0;
 	}
 
 	getState(): MusicPlayerState {
@@ -274,11 +281,12 @@ class MusicPlayerStore {
 		type: string,
 		id: string,
 	): Promise<void> {
-		if (!api || !id) {
+		if (!api || !id || this.playlistRequest) {
 			return;
 		}
 
 		this.state.isLoading = true;
+		this.state.currentSong.title = i18n(Key.musicPlayerLoading);
 		this.broadcastState();
 
 		const apiUrl = api
@@ -288,23 +296,34 @@ class MusicPlayerStore {
 			.replace(":auth", "")
 			.replace(":r", Date.now().toString());
 
+		const request = new AbortController();
+		this.playlistRequest = request;
+		const timeout = setTimeout(() => request.abort(), 8000);
 		try {
-			const res = await fetch(apiUrl);
+			const res = await fetch(apiUrl, { signal: request.signal });
 			if (!res.ok) {
 				throw new Error("meting api error");
 			}
-			const list: Record<string, unknown>[] = await res.json();
-			this.state.playlist = list.map((song) => this.convertMetingSong(song));
-			this.state.isLoading = false;
-
-			if (this.state.playlist.length > 0) {
-				this.selectSong(this.state.playlist[0], false);
-			}
+			const list: unknown = await res.json();
+			if (request !== this.playlistRequest) return;
+			if (!Array.isArray(list)) throw new Error("Invalid playlist");
+			const playable = list.filter((song) => typeof song?.url === "string" && song.url.trim());
+			if (!playable.length) throw new Error("Empty playlist");
+			this.setPlaylist(playable.map((song) => this.convertMetingSong(song)));
+			this.state.showError = false;
+			this.selectSong(this.state.playlist[0], false);
 		} catch (_e) {
+			if (this.playlistRequest !== request) return;
+			this.state.currentSong.title = i18n(Key.musicPlayerErrorPlaylist);
 			this.showError(i18n(Key.musicPlayerErrorPlaylist));
-			this.state.isLoading = false;
+		} finally {
+			clearTimeout(timeout);
+			if (this.playlistRequest === request) {
+				this.playlistRequest = undefined;
+				this.state.isLoading = false;
+				this.broadcastState();
+			}
 		}
-		this.broadcastState();
 	}
 
 	private convertMetingSong(song: Record<string, unknown>): Song {
@@ -340,7 +359,7 @@ class MusicPlayerStore {
 	}
 
 	private loadLocalPlaylist(): void {
-		this.state.playlist = [...LOCAL_PLAYLIST];
+		this.setPlaylist(LOCAL_PLAYLIST);
 		if (this.state.playlist.length === 0) {
 			this.showError("本地播放列表为空");
 		} else {
@@ -443,6 +462,12 @@ class MusicPlayerStore {
 	}
 
 	toggle(): void {
+		if (this.audio && !this.state.playlist.length && !this.playlistRequest) {
+			void this.loadPlaylist().then(() => {
+				if (this.state.playlist.length) this.play();
+			});
+			return;
+		}
 		if (!this.audio || !this.state.currentSong.url) {
 			return;
 		}
@@ -646,6 +671,8 @@ class MusicPlayerStore {
 	}
 
 	destroy(): void {
+		this.playlistRequest?.abort();
+		this.playlistRequest = undefined;
 		if (this.unregisterInteraction) {
 			this.unregisterInteraction();
 		}

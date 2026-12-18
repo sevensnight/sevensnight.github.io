@@ -6,6 +6,12 @@ export const ja: Translation = {
 	[Key.about]: "このブログについて",
 	[Key.archive]: "アーカイブ",
 	[Key.search]: "検索",
+	[Key.searchPending]: "検索中…",
+	[Key.searchResults]: "検索結果",
+	[Key.searchNoResults]: "検索結果がありません",
+	[Key.searchError]: "現在検索できません。しばらくしてからもう一度お試しください。",
+	[Key.navMenu]: "ナビゲーションメニュー",
+	[Key.skipToContent]: "本文へスキップ",
 	[Key.other]: "その他",
 
 	// ナビゲーションバータイトル

@@ -7,6 +7,7 @@ import PrevButton from "../../music-player/atoms/PrevButton.svelte";
 
 interface Props {
 	isPlaying: boolean;
+	isLoading: boolean;
 	isShuffled: boolean;
 	repeatMode: number;
 	onToggleMode?: () => void;
@@ -18,6 +19,7 @@ interface Props {
 
 const {
 	isPlaying,
+	isLoading,
 	isShuffled,
 	repeatMode,
 	onToggleMode,
@@ -48,7 +50,7 @@ const modeActive = $derived(isShuffled || repeatMode > 0);
 		<Icon icon={repeatIcon} class="text-xl" />
 	</button>
 	<PrevButton onclick={onPrev} disabled={false} />
-	<PlayButton {isPlaying} isLoading={false} onclick={onTogglePlay} />
+	<PlayButton {isPlaying} {isLoading} onclick={onTogglePlay} />
 	<NextButton onclick={onNext} disabled={false} />
 	<button
 		class="icon-btn list-btn"

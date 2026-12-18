@@ -24,7 +24,6 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 		id="floating-toc-btn"
 		icon="material-symbols:format-list-bulleted-rounded"
 		ariaLabel={i18n(I18nKey.tableOfContents)}
-		onclick="window.toggleFloatingTOC()"
 		class="hide"
 	/>
 	<div id="floating-toc-panel" class="floating-toc-panel">
@@ -33,7 +32,7 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 				{i18n(I18nKey.tableOfContents)}
 			</h3>
 			<button
-				onclick="window.toggleFloatingTOC()"
+				data-close-toc
 				aria-label="Close TOC"
 				class="btn-plain rounded-lg h-8 w-8 active:scale-90"
 			>
@@ -236,8 +235,16 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 		observeContent() {
 			const contentWrapper = document.getElementById("post-container");
 			if (contentWrapper) {
-				this.state.observer = new MutationObserver(() => {
-					this.generateTOC();
+				const selector = "h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]";
+				this.state.observer = new MutationObserver((changes) => {
+					// 只在动态内容改变标题时刷新，不因公式换行、代码折叠或评论更新重建目录。
+					const changed = changes.some(({ addedNodes, removedNodes, target }) =>
+						(target instanceof Element && !!target.closest(selector)) ||
+						[...addedNodes, ...removedNodes].some((node) =>
+							node instanceof Element && (node.matches(selector) || !!node.querySelector(selector)),
+						),
+					);
+					if (changed) this.generateTOC();
 				});
 				this.state.observer.observe(contentWrapper, {
 					childList: true,
@@ -247,6 +254,7 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 		}
 
 		updateActiveHeading() {
+			if (!this.state.isOpen) return;
 			const { content, headings } = this.state;
 			if (!content || headings.length === 0) return;
 
@@ -283,6 +291,8 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 			const { wrapper, btn } = this.state;
 
 			if (!container) {
+				this.state.headings = [];
+				this.state.content?.replaceChildren();
 				wrapper?.classList.remove("active-toc");
 				wrapper?.classList.add("no-toc");
 				btn?.classList.add("hide");
@@ -320,28 +330,35 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 				(item) => document.getElementById(item.id)!,
 			);
 
-			const html = tocItems
-				.map((item) => {
-					const indent = 0.5 + item.depth;
-					const badge =
-						item.depth === 0
-							? `<span class="floating-toc-badge">${item.badge || ""}</span>`
-							: item.depth === 1
-								? '<span class="floating-toc-dot"></span>'
-								: '<span class="floating-toc-dot-small"></span>';
-
-					return `<a href="#${item.id}" class="floating-toc-item" style="padding-left: ${indent}rem" data-level="${item.depth}">${badge}<span class="floating-toc-text">${item.text}</span></a>`;
-				})
-				.join("");
-
-			if (this.state.content) {
-				this.state.content.innerHTML = html;
-			}
+			const links = tocItems.map((item) => {
+				const link = document.createElement("a");
+				link.className = "floating-toc-item";
+				link.setAttribute("href", `#${item.id}`);
+				link.style.paddingLeft = `${0.5 + item.depth}rem`;
+				link.dataset.level = String(item.depth);
+				const badge = document.createElement("span");
+				badge.className = item.depth === 0 ? "floating-toc-badge"
+					: item.depth === 1 ? "floating-toc-dot" : "floating-toc-dot-small";
+				badge.textContent = item.badge ?? "";
+				const label = document.createElement("span");
+				label.className = "floating-toc-text";
+				label.textContent = item.text;
+				link.append(badge, label);
+				return link;
+			});
+			this.state.content?.replaceChildren(...links);
 			this.updateActiveHeading();
 		}
 
 		bindEvents() {
 			const { btn, content, wrapper } = this.state;
+			const trigger = btn?.querySelector("button");
+			trigger?.setAttribute("aria-controls", "floating-toc-panel");
+			trigger?.setAttribute("aria-expanded", "false");
+			this.state.panel?.querySelector("[data-close-toc]")?.addEventListener("click", () => {
+				this.close();
+				trigger?.focus({ preventScroll: true });
+			});
 
 			btn?.addEventListener("click", (e) => {
 				e.stopPropagation();
@@ -369,6 +386,7 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 			document.addEventListener("keydown", (e) => {
 				if (e.key === "Escape" && this.state.isOpen) {
 					this.close();
+					trigger?.focus({ preventScroll: true });
 				}
 			});
 		}
@@ -379,13 +397,16 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 
 		open() {
 			this.state.isOpen = true;
+			this.state.btn?.querySelector("button")?.setAttribute("aria-expanded", "true");
 			this.state.panel?.classList.add("show");
 			this.state.btn?.classList.add("active");
 			this.state.wrapper?.classList.add("active");
+			this.updateActiveHeading();
 		}
 
 		close() {
 			this.state.isOpen = false;
+			this.state.btn?.querySelector("button")?.setAttribute("aria-expanded", "false");
 			this.state.panel?.classList.remove("show");
 			this.state.btn?.classList.remove("active");
 			this.state.wrapper?.classList.remove("active");
@@ -409,22 +430,8 @@ const useJapaneseBadge = siteConfig.toc.useJapaneseBadge;
 		}
 	}
 
-	window.toggleFloatingTOC = function () {
-		const panel = document.getElementById("floating-toc-panel");
-		const btn = document.getElementById("floating-toc-btn");
-		if (!panel) return;
-
-		const isHidden = !panel.classList.contains("show");
-		if (isHidden) {
-			panel.classList.add("show");
-			btn?.classList.add("active");
-		} else {
-			panel.classList.remove("show");
-			btn?.classList.remove("active");
-		}
-	};
-
 	let floatingTOCInstance: FloatingTOC | null = null;
+	window.toggleFloatingTOC = () => floatingTOCInstance?.toggle();
 
 	function initFloatingTOC() {
 		if (floatingTOCInstance) {

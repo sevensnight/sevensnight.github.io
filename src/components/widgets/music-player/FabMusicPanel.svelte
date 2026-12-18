@@ -95,6 +95,7 @@ function setVolume(volume: number) {
 
 	<SidebarControls
 		isPlaying={playerState.isPlaying}
+		isLoading={playerState.isLoading && !playerState.currentSong.url}
 		isShuffled={playerState.isShuffled}
 		repeatMode={playerState.isRepeating}
 		onToggleMode={toggleMode}

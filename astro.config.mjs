@@ -20,14 +20,17 @@ import remarkDirective from "remark-directive";
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 
+import { subsetCjk } from "./scripts/subset-cjk.mjs";
 import {
 	expressiveCodeConfig,
 	markdownConfig,
 	permalinkConfig,
 	siteConfig,
 } from "./src/config/index.ts";
-import { buildIconInclude } from "./src/plugins/astro-icon-include.mjs";
+import { getTranslation } from "./src/i18n/translation.ts";
+import { buildIconInclude, offlineSvelteIcons } from "./src/plugins/astro-icon-include.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
+import { pluginCollapsePreview } from "./src/plugins/expressive-code/collapse-preview.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
@@ -48,6 +51,7 @@ import { remarkMermaid } from "./src/plugins/remark-mermaid.js";
 import { remarkPlantuml } from "./src/plugins/remark-plantuml.mjs";
 import { remarkWikiLink } from "./src/plugins/remark-wiki-link.mjs";
 import { resolveFontMode } from "./src/utils/fontMode.ts";
+import { preparePostImages } from "./scripts/post-images.mjs";
 
 const customFontsEnabled = resolveFontMode(siteConfig) === "custom";
 
@@ -124,6 +128,18 @@ export default defineConfig({
 	},
 
 	integrations: [
+		{
+			name: "sevensnight-post-images",
+			hooks: { "astro:build:done": preparePostImages },
+		},
+		customFontsEnabled && {
+			name: "sevensnight-cjk",
+			hooks: {
+				"astro:build:done": async (context) => {
+					await subsetCjk(context, getTranslation(siteConfig.lang));
+				},
+			},
+		},
 		swup({
 			theme: false,
 			animationClass: "transition-swup-",
@@ -164,6 +180,7 @@ export default defineConfig({
 						]
 					: []),
 				pluginCustomCopyButton(),
+				pluginCollapsePreview(expressiveCodeConfig.collapsible),
 			],
 			defaultProps: {
 				wrap: expressiveCodeConfig.defaultWrap,
@@ -322,7 +339,21 @@ export default defineConfig({
 		}),
 	},
 	vite: {
-		plugins: [tailwindcss()],
+		plugins: [
+			tailwindcss(),
+			offlineSvelteIcons(),
+			{
+				// 静态站点只发布一种界面语言，开发服务器和构建脚本仍能查询完整词典。
+				name: "mizuki-browser-locale",
+				apply: "build",
+				load(id, options) {
+					if (options?.ssr || !id.endsWith("/src/i18n/translation.ts")) return;
+					const labels = getTranslation(siteConfig.lang || "en");
+					return `const labels = ${JSON.stringify(labels)};
+						export function i18n(key) { return labels[key]; }`;
+				},
+			},
+		],
 		// 开发环境预打包优化：将常用依赖提前编译，避免首次页面加载时 on-demand 编译导致 8s+ 的等待
 		optimizeDeps: {
 			include: [

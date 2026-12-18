@@ -3,6 +3,8 @@ import { Icon } from "astro-icon/components";
 
 import { navBarConfig, siteConfig } from "../../../config";
 import { LinkPresets } from "../../../constants/link-presets";
+import I18nKey from "../../../i18n/i18nKey";
+import { i18n } from "../../../i18n/translation";
 import { LinkPreset, type NavBarLink } from "../../../types/config";
 import { url } from "../../../utils/url-utils";
 import ThemeSwitch from "../../control/ThemeSwitch.svelte";
@@ -87,7 +89,8 @@ const iconSrc = rawIcon?.match(/^(http|https|\/\/)/)
 		: "";
 
 ---
-<div id="navbar" class="z-50 onload-animation group" data-transparent-mode={navbarTransparentMode} data-is-home={isHomePage}>
+<a class="skip-content" href="#swup-container" data-no-swup>{i18n(I18nKey.skipToContent)}</a>
+<nav id="navbar" aria-label={i18n(I18nKey.navMenu)} class="z-50 onload-animation group" data-transparent-mode={navbarTransparentMode} data-is-home={isHomePage}>
     <div class="absolute h-8 left-0 right-0 -top-8 bg-[var(--card-bg)] transition"></div> <!-- used for onload animation -->
     <div class:list={[className, "!overflow-visible max-w-[var(--layout-page-width)] h-[4.5rem] mx-auto flex items-center justify-between px-4"]}>
         {siteConfig.navbarTitle?.mode === "logo" && logoSrc ? (
@@ -107,30 +110,70 @@ const iconSrc = rawIcon?.match(/^(http|https|\/\/)/)
             </a>
         )}
         <div id="navbar-links-container" class="hidden md:flex items-center space-x-1 transition-opacity duration-300">
-            {links.map((l) => {
-                return <DropdownMenu link={l} />;
+            {links.map((l, index) => {
+                return <DropdownMenu link={l} menuId={`nav-dropdown-${index}`} />;
             })}
         </div>
         <div class="flex shrink-0 items-center gap-1 max-[400px]:gap-0">
-            <div id="search-container">
-                <Search client:only="svelte"></Search>
+            <div id="search-container" role="search">
+                <Search client:load />
             </div>
             {/* 只在 sidebar 模式下显示移动端 TOC 按钮 */}
 			{siteConfig.toc.enable && siteConfig.toc.mobileTop && <MobileTOC client:only="svelte"></MobileTOC>}
-            <button aria-label="Display Settings" class="btn-plain scale-animation rounded-lg h-11 w-11 active:scale-90" id="display-settings-switch">
+            <button aria-label={i18n(I18nKey.settingsPanel)} aria-expanded="false" aria-controls="display-setting" class="btn-plain scale-animation rounded-lg h-11 w-11 active:scale-90" id="display-settings-switch">
                 <Icon name="material-symbols:palette-outline" class="text-[1.25rem]"></Icon>
             </button>
             <ThemeSwitch client:only="svelte"></ThemeSwitch>
-            <button aria-label="Menu" name="Nav Menu" class="btn-plain scale-animation rounded-lg w-11 h-11 active:scale-90 md:!hidden" id="nav-menu-switch">
+            <button aria-label={i18n(I18nKey.navMenu)} aria-expanded="false" aria-controls="nav-menu-panel" name="Nav Menu" class="btn-plain scale-animation rounded-lg w-11 h-11 active:scale-90 md:!hidden" id="nav-menu-switch">
                 <Icon name="material-symbols:unfold-more" class="text-[1.25rem]"></Icon>
             </button>
         </div>
         <NavMenuPanel links={links}></NavMenuPanel>
         <SettingsPanel client:only="svelte"></SettingsPanel>
     </div>
-</div>
+</nav>
 
 <style>
+    .skip-content {
+        position: absolute;
+        z-index: 60;
+        top: 0.75rem;
+        left: 1rem;
+        padding: 0.6rem 1rem;
+        border-radius: 0.6rem;
+        background: var(--card-bg);
+        color: var(--primary);
+    }
+
+    .skip-content:not(:focus) {
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        padding: 0;
+    }
+
+    #navbar :global(:is(button, a, input):focus-visible:not(.navbar-brand)) {
+        outline: 2px solid var(--primary);
+        outline-offset: -2px;
+    }
+
+    :global(#navbar-wrapper.navbar-hidden:has(:focus-visible)) {
+        opacity: 1;
+        translate: none;
+    }
+
+    #navbar :global(#display-setting button.opacity-0.pointer-events-none) {
+        visibility: hidden;
+    }
+
+    @media (min-width: 1280px) {
+        :global(#navbar:has(#search-bar[aria-expanded="true"])) #navbar-links-container:not(:focus-within) {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
     .navbar-brand {
         position: relative;
         flex: 0 1 11.5rem;
@@ -182,88 +225,48 @@ const iconSrc = rawIcon?.match(/^(http|https|\/\/)/)
 </style>
 
 <script>
-	const searchContainer = document.getElementById("search-container");
-	const navbarLinksContainer = document.getElementById("navbar-links-container");
+for (const id of ["display-settings-switch", "nav-menu-switch"]) {
+	const button = document.getElementById(id);
+	if (!button) continue;
 
-	if (searchContainer && navbarLinksContainer) {
-		// 鼠标移入/触摸开始时隐藏导航链接
-		const hideLinks = () => {
-			if (window.matchMedia("(min-width: 1280px)").matches && window.matchMedia("(hover: hover)").matches) {
-				navbarLinksContainer.style.opacity = "0";
-			}
-		};
-
-		// 鼠标移出/触摸结束时显示导航链接
-		const showLinks = () => {
-			const navbar = document.getElementById("navbar");
-			if (navbar && !navbar.classList.contains("is-searching")) {
-				navbarLinksContainer.style.opacity = "1";
-			}
-		};
-
-		searchContainer.addEventListener("mouseenter", hideLinks);
-		searchContainer.addEventListener("mouseleave", showLinks);
-
-		// 移动端/触摸屏支持
-		searchContainer.addEventListener("touchstart", hideLinks, { passive: true });
-		searchContainer.addEventListener("touchend", showLinks);
-
-		// 监听 navbar 的 class 变化，当搜索框折叠时确保链接显示
-		const navbar = document.getElementById("navbar");
-		if (navbar) {
-			const observer = new MutationObserver((mutations) => {
-				mutations.forEach((mutation) => {
-					if (mutation.type === "attributes" && mutation.attributeName === "class") {
-						if (!navbar.classList.contains("is-searching")) {
-							// 搜索框已折叠，如果此时鼠标不在搜索容器内，强制显示链接
-							if (!searchContainer.matches(':hover')) {
-								showLinks();
-							}
-						}
-					}
-				});
-			});
-			observer.observe(navbar, { attributes: true });
+	// 设置面板由 Svelte 挂载，点击时再获取。
+	const panelId = button.getAttribute("aria-controls")!;
+	const isOpen = () => button.getAttribute("aria-expanded") === "true";
+	const setOpen = (open: boolean, moveFocus = false) => {
+		const panel = document.getElementById(panelId);
+		if (!panel) return;
+		panel.classList.toggle("float-panel-closed", !open);
+		panel.inert = !open;
+		button.setAttribute("aria-expanded", String(open));
+		if (moveFocus) {
+			const target = open
+				? panel.querySelector<HTMLElement>("a[href], button:not(.opacity-0):not(:disabled), input:not(:disabled)")
+				: button;
+			target?.focus({ preventScroll: true });
 		}
-	}
+	};
 
-function loadButtonScript() {
-    let settingBtn = document.getElementById("display-settings-switch");
-    if (settingBtn) {
-        settingBtn.onclick = function () {
-            let settingPanel = document.getElementById("display-setting");
-            if (settingPanel) {
-                settingPanel.classList.toggle("float-panel-closed");
-            }
-        };
-    }
+	button.addEventListener("click", (event) => {
+		setOpen(!isOpen(), event.detail === 0);
+	});
 
-    let menuBtn = document.getElementById("nav-menu-switch");
-    if (menuBtn) {
-        menuBtn.onclick = function () {
-            let menuPanel = document.getElementById("nav-menu-panel");
-            if (menuPanel) {
-                menuPanel.classList.toggle("float-panel-closed");
-            }
-        };
-    }
-
-    document.addEventListener("click", function(event) {
-        const panels = ["display-setting", "nav-menu-panel"];
-        const buttons = ["display-settings-switch", "nav-menu-switch"];
-        panels.forEach((id, index) => {
-            const panel = document.getElementById(id);
-            const button = document.getElementById(buttons[index]);
-            if (panel && button && !panel.classList.contains("float-panel-closed")) {
-                if (event.target instanceof Node && !panel.contains(event.target) && !button.contains(event.target)) {
-                    panel.classList.add("float-panel-closed");
-                }
-            }
-        });
-    });
+	const closeOutside = (event: Event) => {
+		const target = event.target;
+		if (!isOpen() || !(target instanceof Node) || button.contains(target)) return;
+		if (!document.getElementById(panelId)?.contains(target)) setOpen(false);
+	};
+	document.addEventListener("click", closeOutside);
+	document.addEventListener("focusin", closeOutside);
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && isOpen() && !event.defaultPrevented) {
+			event.preventDefault();
+			setOpen(false, true);
+		}
+	});
+	document.addEventListener("swup:visit:start", () => {
+		if (isOpen()) setOpen(false);
+	});
 }
-
-loadButtonScript();
 
 // 为semifull模式添加滚动检测逻辑
 function initSemifullScrollDetection() {
@@ -330,36 +333,4 @@ if (document.readyState === 'loading') {
 } else {
     initSemifullScrollDetection();
 }
-</script>
-
-<script is:inline>
-window.loadPagefind = async function() {
-    if (window.pagefind) {return;}
-    try {
-        const scriptUrl = new URL('pagefind/pagefind.js', window.location.origin).href;
-        const response = await fetch(scriptUrl, { method: 'HEAD' });
-        if (!response.ok) {
-            throw new Error(`Pagefind script not found: ${response.status}`);
-        }
-
-        const pagefind = await import(scriptUrl);
-
-        await pagefind.options({
-            excerptLength: 20
-        });
-
-        window.pagefind = pagefind;
-
-        document.dispatchEvent(new CustomEvent('pagefindready'));
-        console.log('Pagefind loaded and initialized successfully, event dispatched.');
-    } catch (error) {
-        console.error('Failed to load Pagefind:', error);
-        window.pagefind = {
-            search: () => Promise.resolve({ results: [] }),
-            options: () => Promise.resolve(),
-        };
-        document.dispatchEvent(new CustomEvent('pagefindloaderror'));
-        console.log('Pagefind load error, event dispatched.');
-    }
-};
 </script>

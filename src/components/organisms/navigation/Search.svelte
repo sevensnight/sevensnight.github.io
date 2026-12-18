@@ -2,344 +2,226 @@
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
-import { navigateToPage } from "@utils/navigation-utils";
 import { url } from "@utils/url-utils";
-import { onDestroy, onMount } from "svelte";
+import { tick } from "svelte";
 
 import type { SearchResult } from "@/global";
+import { createSearch } from "./pagefind";
 
-let keywordDesktop = $state("");
-let keywordMobile = $state("");
-let result: SearchResult[] = $state([]);
-let pagefindLoaded = false;
-let initialized = $state(false);
-let isDesktopSearchExpanded = $state(false);
-let debounceTimer: ReturnType<typeof setTimeout>;
-let windowJustFocused = false;
-let focusTimer: ReturnType<typeof setTimeout>;
-let blurTimer: ReturnType<typeof setTimeout>;
+type Mode = "desktop" | "mobile";
+let mode = $state<Mode | null>(null);
+let keyword = $state("");
+let result = $state.raw<SearchResult[]>([]);
+let status = $state("");
+let query = $derived(keyword.trim());
+let showPanel = $derived(mode === "mobile" || (mode === "desktop" && !!query));
+let panel: HTMLDivElement;
+let desktopButton: HTMLButtonElement;
+let mobileButton: HTMLButtonElement;
+let desktopInput: HTMLInputElement;
+let mobileInput: HTMLInputElement;
+let hoverOnly = false;
 
-const fakeResult: SearchResult[] = [
-	{
-		url: url("/"),
-		meta: {
-			title: "This Is a Fake Search Result",
-		},
-		excerpt:
-			"Because the search cannot work in the <mark>dev</mark> environment.",
-	},
-	{
-		url: url("/"),
-		meta: {
-			title: "If You Want to Test the Search",
-		},
-		excerpt: "Try running <mark>npm build && npm preview</mark> instead.",
-	},
-];
-
-const togglePanel = () => {
-	const panel = document.getElementById("search-panel");
-	panel?.classList.toggle("float-panel-closed");
-	if (
-		!panel?.classList.contains("float-panel-closed") &&
-		typeof window.loadPagefind === "function"
-	) {
-		window.loadPagefind();
+async function openSearch(next: Mode, fromHover = false) {
+	hoverOnly = fromHover;
+	mode = next;
+	await tick();
+	if (mode === next) {
+		(next === "desktop" ? desktopInput : mobileInput).focus({ preventScroll: true });
 	}
-};
+}
 
-const toggleDesktopSearch = () => {
-	// 如果窗口刚获得焦点，不自动展开搜索框
-	if (windowJustFocused) {
+function closeSearch(restoreFocus = false) {
+	const button = mode === "desktop" ? desktopButton : mobileButton;
+	mode = null;
+	if (restoreFocus) button.focus({ preventScroll: true });
+}
+
+function handleKeys(event: KeyboardEvent) {
+	if (event.isComposing || event.defaultPrevented) return;
+	if (event.key === "Escape") {
+		event.preventDefault();
+		closeSearch(true);
 		return;
 	}
-	isDesktopSearchExpanded = !isDesktopSearchExpanded;
-	if (isDesktopSearchExpanded) {
-		if (typeof window.loadPagefind === "function") {
-			window.loadPagefind();
-		}
-		setTimeout(() => {
-			const input = document.getElementById(
-				"search-input-desktop",
-			) as HTMLInputElement;
-			input?.focus();
-		}, 0);
-	}
-};
-
-const collapseDesktopSearch = () => {
-	if (!keywordDesktop) {
-		isDesktopSearchExpanded = false;
-	}
-};
-
-const handleBlur = () => {
-	// 延迟处理以允许搜索结果的点击事件先于折叠逻辑执行
-	blurTimer = setTimeout(() => {
-		isDesktopSearchExpanded = false;
-		// 仅隐藏面板并折叠，保留搜索关键词和结果以便下次展开时查看
-		setPanelVisibility(false, true);
-	}, 200);
-};
-
-const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
-	const panel = document.getElementById("search-panel");
-	if (!panel || !isDesktop) {
+	if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+	const input = mode === "desktop" ? desktopInput : mobileInput;
+	const links = Array.from(panel.querySelectorAll("a"));
+	if (!links.length) return;
+	if (event.key === "Enter" && event.target === input) {
+		event.preventDefault();
+		links[0].click();
 		return;
 	}
-	if (show) {
-		panel.classList.remove("float-panel-closed");
-	} else {
-		panel.classList.add("float-panel-closed");
-	}
-};
-
-const closeSearchPanel = (): void => {
-	const panel = document.getElementById("search-panel");
-	if (panel) {
-		panel.classList.add("float-panel-closed");
-	}
-	// 清空搜索关键词和结果
-	keywordDesktop = "";
-	keywordMobile = "";
-	result = [];
-};
-
-const handleResultClick = (event: Event, url: string): void => {
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+	const index = links.findIndex((link) => link === event.target);
+	if (event.target !== input && index === -1) return;
 	event.preventDefault();
-	closeSearchPanel();
-	navigateToPage(url);
-};
+	const next = index + (event.key === "ArrowDown" ? 1 : -1);
+	if (next === -2) links[links.length - 1].focus();
+	else (links[next] ?? input).focus();
+}
 
-const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (!keyword) {
-		setPanelVisibility(false, isDesktop);
-		result = [];
-		return;
-	}
-	if (!initialized) {
-		return;
-	}
-	try {
-		let searchResults: SearchResult[] = [];
-		if (import.meta.env.PROD && pagefindLoaded && window.pagefind) {
-			const response = await window.pagefind.search(keyword);
-			searchResults = await Promise.all(
-				response.results.map((item) => item.data()),
-			);
-		} else if (import.meta.env.DEV) {
-			searchResults = fakeResult;
-		} else {
-			searchResults = [];
-			console.error("Pagefind is not available in production environment.");
+// 搜索控件常驻导航栏。只在展开时监听外部事件，换页、跨断点或关闭后自动解绑。
+$effect(() => {
+	if (!mode) return;
+	const controller = new AbortController();
+	const { signal } = controller;
+	const outside = ({ target }: Event) => {
+		if (target instanceof Element && !target.closest("#search-container")) {
+			closeSearch();
 		}
-		result = searchResults;
-		setPanelVisibility(result.length > 0, isDesktop);
-	} catch (error) {
-		console.error("Search error:", error);
-		result = [];
-		setPanelVisibility(false, isDesktop);
-	}
-};
-
-onMount(() => {
-	const initializeSearch = () => {
-		initialized = true;
-		pagefindLoaded =
-			typeof window !== "undefined" &&
-			!!window.pagefind &&
-			typeof window.pagefind.search === "function";
-		console.log("Pagefind status on init:", pagefindLoaded);
 	};
-	const cleanupCallbacks: (() => void)[] = [];
+	document.addEventListener("click", outside, { signal });
+	document.addEventListener("focusin", outside, { signal });
+	document.addEventListener("keydown", handleKeys, { signal });
+	document.addEventListener("swup:visit:start", () => closeSearch(), { signal });
+	window.matchMedia("(min-width: 1280px)").addEventListener("change", () => closeSearch(), { signal });
+	return () => controller.abort();
+});
+
+// 首次输入后再加载 Pagefind，多次输入共用同一初始化请求。
+const search = createSearch(async () => {
 	if (import.meta.env.DEV) {
-		console.log(
-			"Pagefind is not available in development mode. Using mock data.",
-		);
-		initializeSearch();
-	} else {
-		const handlePagefindReady = () => {
-			console.log("Pagefind ready event received.");
-			initializeSearch();
+		return {
+			search: async () => ({
+				results: [{ data: async () => ({
+					url: url("/"),
+					meta: { title: "Pagefind preview" },
+					excerpt: "Run <mark>pnpm build</mark> and <mark>pnpm preview</mark> to search real posts.",
+				}) }],
+			}),
 		};
-		const handlePagefindError = () => {
-			console.warn(
-				"Pagefind load error event received. Search functionality will be limited.",
-			);
-			initializeSearch();
-		};
-
-		document.addEventListener("pagefindready", handlePagefindReady);
-		document.addEventListener("pagefindloaderror", handlePagefindError);
-
-		// Fallback in case events are not caught or pagefind is already loaded by the time this script runs
-		setTimeout(() => {
-			if (!initialized) {
-				console.log("Fallback: Initializing search after timeout.");
-				initializeSearch();
-			}
-		}, 2000);
-
-		cleanupCallbacks.push(
-			() => document.removeEventListener("pagefindready", handlePagefindReady),
-			() =>
-				document.removeEventListener("pagefindloaderror", handlePagefindError),
-		);
 	}
+	const scriptUrl = url("/pagefind/pagefind.js");
+	const api = await import(/* @vite-ignore */ scriptUrl);
+	await api.options({ excerptLength: 20 });
+	return api;
+});
 
-	// 监听窗口焦点事件，防止切换窗口时自动展开搜索框
-	const handleFocus = () => {
-		windowJustFocused = true;
-		clearTimeout(focusTimer);
-		focusTimer = setTimeout(() => {
-			windowJustFocused = false;
-		}, 500); // 500ms 后才允许 mouseenter 触发展开
-	};
+$effect(() => {
+	result = [];
+	status = "";
+	if (!mode || !query) return;
 
-	window.addEventListener("focus", handleFocus);
-
+	const text = query;
+	const controller = new AbortController();
+	const { signal } = controller;
+	status = i18n(I18nKey.searchPending);
+	const timer = setTimeout(async () => {
+		try {
+			const matches = await search(text, signal);
+			if (signal.aborted) return;
+			result = matches;
+			status = matches.length
+				? `${i18n(I18nKey.searchResults)} ${matches.length}`
+				: i18n(I18nKey.searchNoResults);
+		} catch (error) {
+			if (signal.aborted) return;
+			status = i18n(I18nKey.searchError);
+			console.error("Search error:", error);
+		}
+	}, 250);
+	// 防止较慢的旧请求覆盖新结果，或在关闭后重新打开面板。
 	return () => {
-		window.removeEventListener("focus", handleFocus);
-		for (const cb of cleanupCallbacks) {
-			cb();
-		}
+		clearTimeout(timer);
+		controller.abort();
 	};
-});
-
-$effect(() => {
-	if (initialized) {
-		const keyword = keywordDesktop || keywordMobile;
-		const isDesktop = !!keywordDesktop || isDesktopSearchExpanded;
-
-		clearTimeout(debounceTimer);
-		if (keyword) {
-			debounceTimer = setTimeout(() => {
-				search(keyword, isDesktop);
-			}, 300);
-		} else {
-			result = [];
-			setPanelVisibility(false, isDesktop);
-		}
-	}
-});
-
-$effect(() => {
-	if (typeof document !== "undefined") {
-		const navbar = document.getElementById("navbar");
-		if (isDesktopSearchExpanded) {
-			navbar?.classList.add("is-searching");
-		} else {
-			navbar?.classList.remove("is-searching");
-		}
-	}
-});
-
-onDestroy(() => {
-	if (typeof document !== "undefined") {
-		const navbar = document.getElementById("navbar");
-		navbar?.classList.remove("is-searching");
-	}
-	clearTimeout(debounceTimer);
-	clearTimeout(focusTimer);
 });
 </script>
 
-<!-- search bar for desktop view (collapsed by default) -->
 <div class="hidden lg:block relative w-11 h-11 shrink-0">
-	<button
-		id="search-bar"
-		class="flex transition-all items-center h-11 rounded-lg absolute right-0 top-0 shrink-0 border-0 bg-transparent cursor-pointer
-            {isDesktopSearchExpanded
-			? 'bg-black/4 hover:bg-black/6 focus-within:bg-black/6 dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10'
-			: 'btn-plain active:scale-90'}
-            {isDesktopSearchExpanded ? 'w-48' : 'w-11'}"
-		aria-label="Search"
-		onmouseenter={() => {
-			if (!isDesktopSearchExpanded) {
-				toggleDesktopSearch();
+	<div
+		role="group"
+		class="flex transition-all items-center h-11 rounded-lg absolute right-0 top-0 shrink-0
+			{mode === 'desktop'
+				? 'w-48 bg-black/4 hover:bg-black/6 focus-within:bg-black/6 dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10'
+				: 'w-11'}"
+		onpointerenter={(event) => {
+			if (event.pointerType === "mouse" && !mode && document.hasFocus() && document.activeElement === document.body) {
+				openSearch("desktop", true);
 			}
 		}}
-		onmouseleave={collapseDesktopSearch}
-		onclick={() => {
-			const input = document.getElementById(
-				"search-input-desktop",
-			) as HTMLInputElement;
-			input?.focus();
+		onpointerleave={() => {
+			if (hoverOnly && !keyword && mode === "desktop") closeSearch();
 		}}
 	>
-		<Icon
-			icon="material-symbols:search"
-			class="absolute text-[1.25rem] pointer-events-none {isDesktopSearchExpanded
-				? 'left-3'
-				: 'left-1/2 -translate-x-1/2'} transition top-1/2 -translate-y-1/2 {isDesktopSearchExpanded
-				? 'text-black/30 dark:text-white/30'
-				: ''}"
-		></Icon>
+		<button
+			id="search-bar"
+			bind:this={desktopButton}
+			class="btn-plain rounded-lg h-11 w-11 shrink-0"
+			aria-label={i18n(I18nKey.search)}
+			aria-controls="search-input-desktop"
+			aria-expanded={mode === "desktop"}
+			onclick={() => openSearch("desktop")}
+		>
+			<Icon icon="material-symbols:search" class="text-[1.25rem]" />
+		</button>
 		<input
 			id="search-input-desktop"
+			bind:this={desktopInput}
+			hidden={mode !== "desktop"}
 			placeholder={i18n(I18nKey.search)}
-			bind:value={keywordDesktop}
-			onfocus={() => {
-				clearTimeout(blurTimer);
-				if (!isDesktopSearchExpanded) {
-					toggleDesktopSearch();
-				}
-				search(keywordDesktop, true);
-			}}
-			onblur={handleBlur}
-			class="transition-all pl-10 text-sm bg-transparent outline-0
-                h-full {isDesktopSearchExpanded
-				? 'w-36'
-				: 'w-0'} text-black/50 dark:text-white/50"
+			aria-label={i18n(I18nKey.search)}
+			aria-controls="search-panel"
+			bind:value={keyword}
+			onpointerdown={() => (hoverOnly = false)}
+			class="text-sm bg-transparent h-full min-w-0 w-36 text-black/80 dark:text-white/90"
 		/>
-	</button>
+	</div>
 </div>
 
-<!-- toggle btn for phone/tablet view -->
 <button
-	onclick={togglePanel}
-	aria-label="Search Panel"
+	bind:this={mobileButton}
+	onclick={() => mode === "mobile" ? closeSearch() : openSearch("mobile")}
+	aria-label={i18n(I18nKey.search)}
+	aria-expanded={mode === "mobile"}
+	aria-controls="search-panel"
 	id="search-switch"
 	class="btn-plain scale-animation lg:hidden! rounded-lg w-11 h-11 active:scale-90"
 >
 	<Icon icon="material-symbols:search" class="text-[1.25rem]"></Icon>
 </button>
 
-<!-- search panel -->
 <div
 	id="search-panel"
-	class="float-panel float-panel-closed absolute md:w-120 top-20 left-4 md:left-[unset] right-4 z-50 search-panel shadow-2xl rounded-2xl p-2"
+	bind:this={panel}
+	inert={!showPanel}
+	class:float-panel-closed={!showPanel}
+	class="float-panel absolute md:w-120 top-20 left-4 md:left-[unset] right-4 z-50 search-panel shadow-2xl rounded-2xl p-2"
 >
-	<!-- search bar inside panel for phone/tablet -->
 	<div
 		id="search-bar-inside"
 		class="flex relative lg:hidden transition-all items-center h-11 rounded-xl
-      bg-black/4 hover:bg-black/6 focus-within:bg-black/6
-      dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
-  "
+			bg-black/4 hover:bg-black/6 focus-within:bg-black/6
+			dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10"
 	>
 		<Icon
 			icon="material-symbols:search"
 			class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"
 		></Icon>
 		<input
+			id="search-input-mobile"
+			bind:this={mobileInput}
 			placeholder={i18n(I18nKey.search)}
-			bind:value={keywordMobile}
-			class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
-               focus:w-60 text-black/50 dark:text-white/50"
+			aria-label={i18n(I18nKey.search)}
+			bind:value={keyword}
+			class="pl-10 absolute inset-0 text-sm bg-transparent text-black/80 dark:text-white/90"
 		/>
 	</div>
-	<!-- search results -->
+	<p role="status" class={result.length || !status ? "sr-only" : "px-3 py-2 text-sm text-75"}>{status}</p>
 	{#each result as item}
 		<a
 			href={item.url}
-			onclick={(e) => handleResultClick(e, item.url)}
+			onclick={(event) => {
+				if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+				keyword = "";
+				closeSearch();
+			}}
 			class="transition first-of-type:mt-2 lg:first-of-type:mt-0 group block
-       rounded-xl text-lg px-3 py-2 hover:bg-(--btn-plain-bg-hover) active:bg-(--btn-plain-bg-active)"
+				rounded-xl text-lg px-3 py-2 hover:bg-(--btn-plain-bg-hover) active:bg-(--btn-plain-bg-active)"
 		>
-			<div
-				class="transition text-90 inline-flex font-bold group-hover:text-(--primary)"
-			>
+			<div class="transition text-90 inline-flex font-bold group-hover:text-(--primary)">
 				{item.meta.title}<Icon
 					icon="fa7-solid:chevron-right"
 					class="transition text-[0.75rem] translate-x-1 my-auto text-(--primary)"
@@ -353,10 +235,7 @@ onDestroy(() => {
 </div>
 
 <style>
-	input:focus {
-		outline: 0;
-	}
-	:global(.search-panel) {
+	.search-panel {
 		max-height: calc(100vh - 100px);
 		overflow-y: auto;
 	}

@@ -18,7 +18,7 @@ const { isPlaying, isLoading, onclick }: Props = $props();
 	{onclick}
 >
 	{#if isLoading}
-		<Icon icon="eos-icons:loading" class="text-xl" />
+		<Icon icon="material-symbols:progress-activity" class="text-xl motion-safe:animate-spin" />
 	{:else if isPlaying}
 		<Icon icon="material-symbols:pause" class="text-xl" />
 	{:else}

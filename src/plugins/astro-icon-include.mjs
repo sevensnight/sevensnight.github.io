@@ -84,11 +84,12 @@ function loadCollectionNames(collection) {
  * @returns {Record<string, string[]>} astro-icon `include` map, e.g.
  *   { "material-symbols": ["home", "search"], "mdi": ["github"] }
  */
-export function buildIconInclude() {
+export function buildIconInclude(accept = () => true) {
 	const collectionSet = new Set(INSTALLED_COLLECTIONS);
 	const found = new Map(INSTALLED_COLLECTIONS.map((name) => [name, new Set()]));
 
 	for (const file of walk(SCAN_DIR)) {
+		if (!accept(file)) continue;
 		const content = readFileSync(file, "utf8");
 		for (const match of content.matchAll(ICON_REF_RE)) {
 			const [, prefix, name] = match;
@@ -113,4 +114,43 @@ export function buildIconInclude() {
 		}
 	}
 	return include;
+}
+
+// Astro 图标已经静态渲染。只把交互组件实际用到的图标发给浏览器。
+export function svelteIconSets() {
+	const include = buildIconInclude((file) => file.endsWith(".svelte"));
+	return Object.entries(include).map(([prefix, names]) => {
+		const data = require(`@iconify-json/${prefix}/icons.json`);
+		const { width, height } = data;
+		const icons = {};
+		const aliases = {};
+		function add(name) {
+			if (icons[name] || aliases[name]) return;
+			if (data.icons[name]) {
+				icons[name] = data.icons[name];
+			} else {
+				aliases[name] = data.aliases[name];
+				add(aliases[name].parent);
+			}
+		}
+		for (const name of names) add(name);
+		return { prefix, width, height, icons, aliases };
+	});
+}
+
+export function offlineSvelteIcons() {
+	const id = "\0virtual:mizuki-icons";
+	return {
+		name: "mizuki-offline-svelte-icons",
+		enforce: "pre",
+		resolveId(source) {
+			if (source === "@iconify/svelte") return id;
+		},
+		load(source) {
+			if (source !== id) return;
+			return `import Icon, { addCollection } from "@iconify/svelte/dist/OfflineIcon.svelte";
+				for (const set of ${JSON.stringify(svelteIconSets())}) addCollection(set);
+				export default Icon;`;
+		},
+	};
 }

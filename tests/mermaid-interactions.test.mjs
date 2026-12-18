@@ -38,8 +38,10 @@ describe("Mermaid interaction regressions", () => {
 		assert.match(layoutSource, /<MermaidManager\s*\/>/);
 		assert.match(
 			managerSource,
-			/import "@\/plugins\/mermaid-render-script\.js"/,
+			/if \(!document\.querySelector\("\.mermaid\[data-mermaid-code\]"\)\) return;[\s\S]*?await import\("@\/plugins\/mermaid-render-script\.js"\)/,
 		);
+		assert.match(managerSource, /addEventListener\("astro:page-load", loadMermaidManager\)/);
+		assert.match(managerSource, /window\.renderMermaidDiagrams = loadMermaidManager/);
 		assert.match(managerSource, /<script>/);
 		assert.doesNotMatch(managerSource, /is:inline|\?raw/);
 		assert.doesNotMatch(

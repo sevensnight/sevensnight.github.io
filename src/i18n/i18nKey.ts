@@ -3,6 +3,12 @@ enum I18nKey {
 	about = "about",
 	archive = "archive",
 	search = "search",
+	searchPending = "searchPending",
+	searchResults = "searchResults",
+	searchNoResults = "searchNoResults",
+	searchError = "searchError",
+	navMenu = "navMenu",
+	skipToContent = "skipToContent",
 	other = "other",
 
 	// 导航栏标题

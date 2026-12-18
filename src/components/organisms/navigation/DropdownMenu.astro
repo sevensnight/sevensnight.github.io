@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n/translation";
 import { url } from "../../../utils/url-utils";
 import type { DropdownMenuProps } from "./types";
 
-const { link, class: className } = Astro.props as DropdownMenuProps;
+const { link, menuId, class: className } = Astro.props as DropdownMenuProps;
 
 const navTitleMap: Record<string, I18nKey> = {
 	Links: I18nKey.navLinks,
@@ -43,7 +43,8 @@ const hasChildren = children.length > 0;
 				<button
 					class="btn-plain scale-animation rounded-lg h-11 font-bold w-11 lg:w-auto lg:px-5 active:scale-95 dropdown-trigger flex items-center justify-center lg:justify-start whitespace-nowrap"
 					aria-expanded="false"
-					aria-haspopup="true"
+					aria-label={getLocalizedName(link.name)}
+					aria-controls={menuId}
 					data-dropdown-trigger
 				>
 					{link.icon && (
@@ -61,7 +62,7 @@ const hasChildren = children.length > 0;
 					/>
 				</button>
 
-				<div class="dropdown-menu" data-dropdown-menu>
+				<div class="dropdown-menu" id={menuId} data-dropdown-menu>
 					<div class="dropdown-content">
 						{children.map((child) => (
 							<a
@@ -75,7 +76,7 @@ const hasChildren = children.length > 0;
 										: null
 								}
 								class="dropdown-item"
-								aria-label={child.name}
+								aria-label={getLocalizedName(child.name)}
 							>
 								<div class="flex items-center">
 									{child.icon && (
@@ -99,7 +100,7 @@ const hasChildren = children.length > 0;
 			</>
 		) : (
 			<a
-				aria-label={link.name}
+				aria-label={getLocalizedName(link.name)}
 				href={link.external ? link.url : url(link.url)}
 				target={link.external ? "_blank" : null}
 				rel={link.external ? "noopener noreferrer" : null}
@@ -134,17 +135,15 @@ const hasChildren = children.length > 0;
 	}
 
 	.dropdown-menu {
-		@apply absolute top-full left-0 pt-2 opacity-0 invisible pointer-events-none translate-y-[-8px] transition-all duration-200 ease-out z-50;
+		@apply absolute top-full left-0 pt-2 opacity-0 invisible pointer-events-none translate-y-[-8px] transition-[opacity,translate] duration-200 ease-out z-50;
 	}
 
-	.dropdown-container:hover .dropdown-menu,
-	.dropdown-container:focus-within .dropdown-menu,
+	.dropdown-container:not([data-ready]):is(:hover, :focus-within) .dropdown-menu,
 	.dropdown-trigger[aria-expanded="true"] + .dropdown-menu {
 		@apply opacity-100 visible pointer-events-auto translate-y-0;
 	}
 
-	.dropdown-container:hover .dropdown-arrow,
-	.dropdown-container:focus-within .dropdown-arrow,
+	.dropdown-container:not([data-ready]):is(:hover, :focus-within) .dropdown-arrow,
 	.dropdown-trigger[aria-expanded="true"] .dropdown-arrow {
 		@apply rotate-180;
 	}
@@ -165,72 +164,54 @@ const hasChildren = children.length > 0;
 </style>
 
 <script>
-	document.addEventListener("DOMContentLoaded", () => {
-		const dropdowns = document.querySelectorAll("[data-dropdown]");
+	for (const dropdown of document.querySelectorAll<HTMLElement>("[data-dropdown]")) {
+		const trigger = dropdown.querySelector<HTMLButtonElement>("[data-dropdown-trigger]");
+		const menu = dropdown.querySelector<HTMLElement>("[data-dropdown-menu]");
+		if (!trigger || !menu) continue;
+		const items = Array.from(menu.querySelectorAll("a"));
+		const isOpen = () => trigger.getAttribute("aria-expanded") === "true";
+		let openedOnHover = false;
+		const setOpen = (open: boolean) => trigger.setAttribute("aria-expanded", String(open));
+		const close = () => {
+			if (isOpen()) setOpen(false);
+		};
+		dropdown.dataset.ready = "true";
 
-		dropdowns.forEach((dropdown) => {
-			const trigger = dropdown.querySelector(
-				"[data-dropdown-trigger]",
-			) as HTMLElement;
-			const menu = dropdown.querySelector(
-				"[data-dropdown-menu]",
-			) as HTMLElement;
-			const items = dropdown.querySelectorAll(
-				".dropdown-item",
-			) as NodeListOf<HTMLElement>;
-
-			if (!trigger || !menu) {
+		// 鼠标悬停与键盘、触屏点击共用同一个可见状态，Escape 不会被 CSS 重新展开。
+		dropdown.addEventListener("pointerenter", (event) => {
+			if (event.pointerType === "mouse" && !isOpen()) {
+				openedOnHover = true;
+				setOpen(true);
+			}
+		});
+		dropdown.addEventListener("pointerleave", (event) => {
+			if (event.pointerType === "mouse" && !menu.contains(document.activeElement)) close();
+		});
+		trigger.addEventListener("click", (event) => {
+			// 鼠标移入时已经展开，避免随后点击立即折叠。
+			if (!openedOnHover || event.detail === 0 || !isOpen()) setOpen(!isOpen());
+			openedOnHover = false;
+		});
+		dropdown.addEventListener("focusout", (event) => {
+			if (!dropdown.contains(event.relatedTarget as Node | null)) close();
+		});
+		document.addEventListener("click", (event) => {
+			if (event.target !== trigger && !trigger.contains(event.target as Node)) close();
+		});
+		document.addEventListener("swup:visit:start", close);
+		dropdown.addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && isOpen()) {
+				event.preventDefault();
+				close();
+				trigger.focus();
 				return;
 			}
-
-			const closeMenu = () => {
-				trigger.setAttribute("aria-expanded", "false");
-			};
-
-			const toggleMenu = () => {
-				const isExpanded =
-					trigger.getAttribute("aria-expanded") === "true";
-				trigger.setAttribute("aria-expanded", String(!isExpanded));
-			};
-
-			trigger.addEventListener("keydown", (e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					toggleMenu();
-				} else if (e.key === "ArrowDown") {
-					e.preventDefault();
-					trigger.setAttribute("aria-expanded", "true");
-					if (items.length > 0) {
-						items[0].focus();
-					}
-				} else if (e.key === "Escape") {
-					closeMenu();
-				}
-			});
-
-			items.forEach((item, index) => {
-				item.addEventListener("keydown", (e) => {
-					if (e.key === "ArrowDown") {
-						e.preventDefault();
-						items[(index + 1) % items.length].focus();
-					} else if (e.key === "ArrowUp") {
-						e.preventDefault();
-						items[
-							(index - 1 + items.length) % items.length
-						].focus();
-					} else if (e.key === "Escape") {
-						e.preventDefault();
-						closeMenu();
-						trigger.focus();
-					}
-				});
-			});
-
-			document.addEventListener("click", (e) => {
-				if (!dropdown.contains(e.target as Node)) {
-					closeMenu();
-				}
-			});
+			if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+			event.preventDefault();
+			setOpen(true);
+			const index = items.findIndex((item) => item === event.target);
+			const next = event.key === "ArrowDown" ? index + 1 : (index <= 0 ? items.length : index) - 1;
+			items[next % items.length]?.focus();
 		});
-	});
+	}
 </script>

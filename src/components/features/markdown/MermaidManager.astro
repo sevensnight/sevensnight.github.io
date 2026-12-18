@@ -1,4 +1,16 @@
-<!-- The shared runtime is bundled once and loads the Mermaid CDN only when needed. -->
 <script>
-	import "@/plugins/mermaid-render-script.js";
+	// 第一次遇到图表时才安装交互脚本，之后由脚本自行管理切页与主题变化。
+	async function loadMermaidManager() {
+		if (!document.querySelector(".mermaid[data-mermaid-code]")) return;
+		try {
+			await import("@/plugins/mermaid-render-script.js");
+			document.removeEventListener("astro:page-load", loadMermaidManager);
+		} catch (error) {
+			console.error("Mermaid 交互脚本加载失败", error);
+		}
+	}
+
+	window.renderMermaidDiagrams = loadMermaidManager;
+	document.addEventListener("astro:page-load", loadMermaidManager);
+	void loadMermaidManager();
 </script>

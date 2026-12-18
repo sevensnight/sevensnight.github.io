@@ -3,6 +3,7 @@
  * 管理图片灯箱的初始化和清理
  */
 
+import fancyboxStyles from "../../styles/fancybox-custom.css?url";
 import {
 	FANCYBOX_SELECTORS,
 	type FancyboxConfig,
@@ -11,7 +12,23 @@ import {
 import { type FancyboxL10n, loadFancyboxL10n } from "../utils/fancybox-l10n";
 
 // Fancybox 模块类型
-type FancyboxType = any;
+type FancyboxType = typeof import("@fancyapps/ui").Fancybox;
+const triggers = Object.values(FANCYBOX_SELECTORS).join(", ");
+
+function loadStyles(): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const link = document.createElement("link");
+		link.rel = "stylesheet";
+		link.href = fancyboxStyles;
+		link.onload = () => resolve();
+		link.onerror = () => {
+			link.remove();
+			reject(new Error("Fancybox 样式加载失败"));
+		};
+		// Swup 会替换 head 和 main。灯箱本身和加载后的样式一起保留在 body。
+		document.body.append(link);
+	});
+}
 
 /**
  * Fancybox 处理器类
@@ -20,7 +37,9 @@ type FancyboxType = any;
 export class FancyboxHandler {
 	private Fancybox: FancyboxType | null = null;
 	private boundSelectors: string[] = [];
-	private initialized = false;
+	private loading?: Promise<void>;
+	private styles?: Promise<void>;
+	private page?: AbortController;
 	private l10n: FancyboxL10n | null = null;
 
 	/**
@@ -28,46 +47,67 @@ export class FancyboxHandler {
 	 * 按需加载 Fancybox 模块和样式
 	 */
 	async init(): Promise<void> {
-		const hasImages = this.checkForImages();
-
-		if (!hasImages) {
+		if (this.page || !document.querySelector(`${triggers}, #decrypted-content`)) {
+			return;
+		}
+		this.page = new AbortController();
+		const { signal } = this.page;
+		if (this.Fancybox) {
+			this.bindImageSelectors();
 			return;
 		}
 
-		// 按需加载 Fancybox 模块及语言包
-		if (!this.Fancybox) {
-			await this.loadFancybox();
+		// 首次点击期间保留原始触发元素，避免重放点击引发两次导航。
+		const activate = async (target?: HTMLElement, event?: MouseEvent) => {
+			try {
+				this.loading ??= this.loadFancybox().finally(() => {
+					this.loading = undefined;
+				});
+				await this.loading;
+				if (signal.aborted) return;
+				// 后续点击由 Fancybox 自己处理。
+				this.page?.abort();
+				this.bindImageSelectors();
+				if (target?.isConnected) {
+					this.Fancybox?.fromTriggerEl(target, { triggerEvent: event });
+				}
+			} catch (error) {
+				console.error("[Fancybox] 加载失败", error);
+			}
+		};
+		document.body.addEventListener("click", (event) => {
+			if (
+				event.defaultPrevented || event.button !== 0 ||
+				event.ctrlKey || event.metaKey || event.shiftKey ||
+				!(event.target instanceof Element)
+			) return;
+			const target = event.target.closest<HTMLElement>(triggers);
+			if (!target) return;
+			event.preventDefault();
+			void activate(target, event);
+		}, { signal });
+
+		// 保留直接打开图集深链接的行为，文章标题锚点无需下载灯箱。
+		if (location.hash && document.querySelector("[data-fancybox], [data-slug]")) {
+			await activate();
 		}
-
-		// 避免重复初始化
-		if (this.boundSelectors.length > 0) {
-			return;
-		}
-
-		this.bindImageSelectors();
-		this.initialized = true;
-	}
-
-	/**
-	 * 检查页面是否有需要 Fancybox 的图片
-	 */
-	private checkForImages(): boolean {
-		return (
-			document.querySelector(FANCYBOX_SELECTORS.albumImages) !== null ||
-			document.querySelector(FANCYBOX_SELECTORS.imageGrids) !== null ||
-			document.querySelector(FANCYBOX_SELECTORS.albumLinks) !== null ||
-			document.querySelector(FANCYBOX_SELECTORS.singleFancybox) !== null
-		);
 	}
 
 	/**
 	 * 加载 Fancybox 模块和样式，并动态引入匹配的语言包
 	 */
 	private async loadFancybox(): Promise<void> {
-		const mod = await import("@fancyapps/ui");
-		this.Fancybox = mod.Fancybox;
-		await import("@fancyapps/ui/dist/fancybox/fancybox.css");
-		this.l10n = await loadFancyboxL10n();
+		this.styles ??= loadStyles().catch((error) => {
+			this.styles = undefined;
+			throw error;
+		});
+		const [{ Fancybox }, l10n] = await Promise.all([
+			import("@fancyapps/ui"),
+			loadFancyboxL10n(),
+			this.styles,
+		]);
+		this.Fancybox = Fancybox;
+		this.l10n = l10n;
 	}
 
 	/**
@@ -95,13 +135,8 @@ export class FancyboxHandler {
 		this.Fancybox.bind(FANCYBOX_SELECTORS.imageGrids, commonConfig);
 		this.boundSelectors.push(FANCYBOX_SELECTORS.imageGrids);
 
-		// 绑定相册链接
-		this.Fancybox.bind(FANCYBOX_SELECTORS.albumLinks, {
-			...commonConfig,
-			source: (el: any) => {
-				return el.getAttribute("data-src") || el.getAttribute("href");
-			},
-		});
+		// Fancybox 6 依次读取 data-src 和 href。
+		this.Fancybox.bind(FANCYBOX_SELECTORS.albumLinks, commonConfig);
 		this.boundSelectors.push(FANCYBOX_SELECTORS.albumLinks);
 
 		// 绑定单独的 fancybox 图片
@@ -137,12 +172,14 @@ export class FancyboxHandler {
 	 * 在页面切换前调用
 	 */
 	cleanup(): void {
+		this.page?.abort();
+		this.page = undefined;
 		if (!this.Fancybox) {
 			return;
 		}
 
 		this.boundSelectors.forEach((selector) => {
-			this.Fancybox.unbind(selector);
+			this.Fancybox?.unbind(selector);
 		});
 		this.boundSelectors = [];
 	}
@@ -153,14 +190,13 @@ export class FancyboxHandler {
 	destroy(): void {
 		this.cleanup();
 		this.Fancybox = null;
-		this.initialized = false;
 	}
 
 	/**
 	 * 获取初始化状态
 	 */
 	isInitialized(): boolean {
-		return this.initialized;
+		return this.boundSelectors.length > 0;
 	}
 
 	/**

@@ -7,7 +7,7 @@ import MusicPlayer from "@components/widgets/music-player/MusicPlayer.svelte";
 import CodeGroupManager from "@/components/features/markdown/CodeGroupManager.astro";
 import DiagramManager from "@/components/features/markdown/DiagramManager.astro";
 import MermaidManager from "@/components/features/markdown/MermaidManager.astro";
-import { pioConfig, profileConfig, siteConfig } from "@/config";
+import { musicPlayerConfig, pioConfig, profileConfig, siteConfig } from "@/config";
 import { resolveFontMode } from "@/utils/fontMode";
 
 const BANNER_HEIGHT = 35;
@@ -23,7 +23,6 @@ import "../styles/widget-responsive.css";
 import "../styles/layout-responsive.css";
 import "../styles/mobile-navbar.css";
 import "../styles/wallpaper-navbar-transparent.css";
-import "../styles/fancybox-custom.css";
 import "../styles/expressive-code.css";
 import "../styles/panel-animations.css";
 
@@ -189,7 +188,7 @@ const bannerOffset =
 			})();
 		</script>
 
-		<script is:inline defer src="https://cloud.umami.is/script.js"
+		<script is:inline defer data-swup-ignore-script src="https://cloud.umami.is/script.js"
 			data-domains="sevensnight.github.io"
 			data-website-id="036104da-f439-4051-936a-b2a44f056860"></script>
 		<AnalyticsScripts
@@ -243,7 +242,7 @@ const bannerOffset =
 		<slot />
 
 		<!-- Music Player - 核心始终加载（当enable=true），UI通过showFloatingPlayer控制 -->
-		<MusicPlayer client:idle />
+		{musicPlayerConfig.enable && <MusicPlayer client:idle />}
 
 		<!-- Pio 看板娘组件 - 仅在进入视口时加载 -->
 		{pioConfig.enable && <Pio config={pioConfig} />}

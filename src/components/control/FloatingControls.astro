@@ -249,8 +249,8 @@ const { headings = [] } = Astro.props;
 			return Boolean(element && !element.classList.contains("hide"));
 		}
 
-		function updateFloatingControlVisibility() {
-			if (state.isMusicPanelExpanded) {
+		function updateFloatingControlVisibility(force = false) {
+			if (state.isMusicPanelExpanded && !force) {
 				return;
 			}
 
@@ -311,7 +311,10 @@ const { headings = [] } = Astro.props;
 		}
 
 		function initFloatingControlVisibility() {
-			updateFloatingControlVisibility();
+			// 切换页面时按新页面的目录和返回按钮重新定位已展开的播放器。
+			if (state.isMusicPanelExpanded) unlockFloatingControlVisibility();
+			updateFloatingControlVisibility(true);
+			if (state.isMusicPanelExpanded) lockFloatingControlVisibility();
 			observeFloatingControlButton("floating-toc-btn");
 			observeFloatingControlButton("back-to-home-btn");
 			observeFloatingControlButton("back-to-top-btn");
@@ -405,7 +408,7 @@ const { headings = [] } = Astro.props;
 				initFloatingControlVisibility,
 			);
 			document.addEventListener(
-				"astro:page-load",
+				"swup:page:view",
 				initFloatingControlVisibility,
 			);
 			window.addEventListener(

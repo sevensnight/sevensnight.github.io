@@ -22,6 +22,8 @@ function handleStateUpdate(event: Event) {
 
 onMount(() => {
 	window.addEventListener("music-sidebar:state", handleStateUpdate);
+	void musicPlayerStore.initialize();
+	playerState = musicPlayerStore.getState();
 });
 
 onDestroy(() => {
@@ -93,6 +95,7 @@ function setVolume(volume: number) {
 
 	<SidebarControls
 		isPlaying={playerState.isPlaying}
+		isLoading={playerState.isLoading && !playerState.currentSong.url}
 		isShuffled={playerState.isShuffled}
 		repeatMode={playerState.isRepeating}
 		onToggleMode={toggleMode}

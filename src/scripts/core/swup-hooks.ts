@@ -560,18 +560,17 @@ export class SwupHooksManager {
 			overlay.style.transform = "";
 			overlay.style.filter = "";
 
-			void titleEl.offsetWidth;
-			titleEl.classList.add("anim-in");
-			void metaEl.offsetWidth;
-			metaEl.classList.add("anim-in");
 		} else {
 			metaEl.classList.add("hidden");
 			overlay.style.opacity = "1";
 			overlay.style.transform = "";
 			overlay.style.filter = "";
-			void titleEl.offsetWidth;
-			titleEl.classList.add("anim-in");
 		}
+		requestAnimationFrame(() => {
+			if (titleEl.textContent !== title) return;
+			titleEl.classList.add("anim-in");
+			if (!metaEl.classList.contains("hidden")) metaEl.classList.add("anim-in");
+		});
 	}
 
 	private clearOverlay(overlay: HTMLElement): void {

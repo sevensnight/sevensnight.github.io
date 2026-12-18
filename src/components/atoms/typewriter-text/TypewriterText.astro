@@ -14,167 +14,102 @@ const {
 	pauseTime = 2000,
 	class: className = "",
 } = Astro.props;
-const textData = Array.isArray(text) ? JSON.stringify(text) : text;
+const texts = Array.isArray(text) ? text : [text];
+const first = texts[0] ?? "";
 ---
 
-<span
+<mizuki-typewriter
 	class={`typewriter ${className}`}
-	data-text={textData}
+	data-text={JSON.stringify(texts)}
 	data-speed={speed}
 	data-delete-speed={deleteSpeed}
-	data-pause-time={pauseTime}></span>
+	data-pause-time={pauseTime}
+	data-reserve={first}
+>
+	<span>{first}</span>
+</mizuki-typewriter>
 
 <script>
-	class TypewriterEffect {
-		private element: HTMLElement;
-		private texts: string[];
-		private currentTextIndex = 0;
-		private speed: number;
-		private deleteSpeed: number;
-		private pauseTime: number;
-		private currentIndex = 0;
-		private isDeleting = false;
-		private timeoutId: number | null = null;
+	import { observeMotion } from "../../../scripts/motion";
 
-		constructor(element: HTMLElement) {
-			this.element = element;
-			const textData = element.dataset.text || "";
+	// 自定义元素随 DOM 连接和断开自动管理定时器，Swup 保留的元素无需再次初始化。
+	class TypewriterText extends HTMLElement {
+		private stop?: () => void;
 
-			// 尝试解析为 JSON 数组，如果失败则作为单个字符串处理
-			try {
-				const parsed = JSON.parse(textData);
-				this.texts = Array.isArray(parsed) ? parsed : [textData];
-			} catch {
-				this.texts = [textData];
-			}
+		connectedCallback() {
+			const texts: string[] = JSON.parse(this.dataset.text ?? "[]");
+			const output = this.querySelector("span");
+			if (!output || !texts.length) return;
 
-			this.speed = parseInt(element.dataset.speed || "100");
-			this.deleteSpeed = parseInt(element.dataset.deleteSpeed || "50");
-			this.pauseTime = parseInt(element.dataset.pauseTime || "2000");
-
-			// 如果有多条文本且未启用打字机效果，随机显示一条
-			if (this.texts.length > 1 && !this.isTypewriterEnabled()) {
-				this.showRandomText();
-			} else {
-				this.start();
-			}
-		}
-
-		private isTypewriterEnabled(): boolean {
-			// 检查是否有打字机相关的数据属性
-			return (
-				this.element.dataset.speed !== undefined ||
-				this.element.dataset.deleteSpeed !== undefined ||
-				this.element.dataset.pauseTime !== undefined
-			);
-		}
-
-		private showRandomText() {
-			const randomIndex = Math.floor(Math.random() * this.texts.length);
-			this.element.textContent = this.texts[randomIndex];
-		}
-
-		private start() {
-			if (this.texts.length === 0) {
-				return;
-			}
-			this.type();
-		}
-
-		private getCurrentText(): string {
-			return this.texts[this.currentTextIndex] || "";
-		}
-
-		private type() {
-			const currentText = this.getCurrentText();
-
-			if (this.isDeleting) {
-				// 删除字符
-				if (this.currentIndex > 0) {
-					this.currentIndex--;
-					this.element.textContent = currentText.substring(
-						0,
-						this.currentIndex,
-					);
-					this.timeoutId = window.setTimeout(
-						() => this.type(),
-						this.deleteSpeed,
-					);
-				} else {
-					// 删除完成，切换到下一条文本
-					this.isDeleting = false;
-					this.currentTextIndex =
-						(this.currentTextIndex + 1) % this.texts.length;
-					this.timeoutId = window.setTimeout(
-						() => this.type(),
-						this.speed,
-					);
+			const speed = Number(this.dataset.speed);
+			const deleteSpeed = Number(this.dataset.deleteSpeed);
+			const pause = Number(this.dataset.pauseTime);
+			let timer: number | undefined;
+			let index = 0;
+			let count = 0;
+			let deleting = false;
+			const type = () => {
+				const text = texts[index];
+				count += deleting ? -1 : 1;
+				output.textContent = text.slice(0, count);
+				let delay = deleting ? deleteSpeed : speed;
+				if (!deleting && count >= text.length) {
+					if (texts.length === 1) return;
+					deleting = true;
+					delay = pause;
+				} else if (deleting && count <= 0) {
+					deleting = false;
+					index = (index + 1) % texts.length;
+					delay = speed;
 				}
-			} else {
-				// 添加字符
-				if (this.currentIndex < currentText.length) {
-					this.currentIndex++;
-					this.element.textContent = currentText.substring(
-						0,
-						this.currentIndex,
-					);
-					this.timeoutId = window.setTimeout(
-						() => this.type(),
-						this.speed,
-					);
-				} else {
-					// 打字完成，暂停后开始删除（如果有多条文本）
-					if (this.texts.length > 1) {
-						this.isDeleting = true;
-						this.timeoutId = window.setTimeout(
-							() => this.type(),
-							this.pauseTime,
-						);
+				timer = window.setTimeout(type, delay);
+			};
+			const disconnect = observeMotion(this, (visible, reduced) => {
+				clearTimeout(timer);
+				if (reduced) {
+					output.textContent = texts[index];
+					count = texts[index].length;
+					deleting = texts.length > 1;
+				} else if (visible) {
+					if (texts.length === 1 && count >= texts[0].length) return;
+					if (deleting && count === texts[index].length) {
+						timer = window.setTimeout(type, pause);
 					} else {
-						// 如果只有一条文本，保持显示不删除，但确保元素有内容
-						if (this.texts.length === 1 && this.texts[0] === "") {
-							this.element.innerHTML = "&nbsp;"; // 使用不间断空格保持布局
-						}
+						type();
 					}
 				}
-			}
+			});
+			this.stop = () => {
+				clearTimeout(timer);
+				disconnect();
+			};
 		}
 
-		public destroy() {
-			if (this.timeoutId) {
-				clearTimeout(this.timeoutId);
-			}
+		disconnectedCallback() {
+			this.stop?.();
 		}
 	}
 
-	// 初始化所有打字机效果
-	document.addEventListener("DOMContentLoaded", () => {
-		const typewriterElements = document.querySelectorAll(".typewriter");
-		typewriterElements.forEach((element) => {
-			new TypewriterEffect(element as HTMLElement);
-		});
-	});
-
-	// 支持页面切换时重新初始化
-	document.addEventListener("swup:contentReplaced", () => {
-		const typewriterElements = document.querySelectorAll(".typewriter");
-		typewriterElements.forEach((element) => {
-			new TypewriterEffect(element as HTMLElement);
-		});
-	});
+	if (!customElements.get("mizuki-typewriter")) {
+		customElements.define("mizuki-typewriter", TypewriterText);
+	}
 </script>
 
 <style>
 	.typewriter {
-		position: relative;
-		min-height: 1.5em; /* 确保即使没有文字也保持最小高度 */
-		display: inline-block;
+		display: inline-grid;
+		min-height: 1.5em;
 		vertical-align: baseline;
 	}
 
-	/* 确保打字机效果不会导致布局抖动 */
-	.typewriter:empty::before {
-		content: "\00A0"; /* 使用不间断空格保持高度 */
+	/* 按首句预留简介和诗词空间，逐字显现时避免推移周围内容。 */
+	.typewriter::before,
+	.typewriter > span {
+		grid-area: 1 / 1;
+	}
+
+	.typewriter::before {
+		content: attr(data-reserve);
 		visibility: hidden;
 	}
 </style>

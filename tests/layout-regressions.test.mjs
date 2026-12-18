@@ -130,10 +130,12 @@ describe("Global style loading regressions", () => {
 			);
 		}
 
-		assert.ok(
-			encryptorSource.includes('import "@/styles/encrypted-content.css";'),
-			"encrypted content styles must remain owned by the encryption wrapper",
+		assert.match(
+			encryptorSource,
+			/import encryptedStyles from "@\/styles\/encrypted-content\.css\?url";[\s\S]*<link rel="stylesheet" href=\{encryptedStyles\}/,
+			"the encryption wrapper must only link its CSS when rendered",
 		);
+		assert.match(markdownSource, /hasMath && <link rel="stylesheet" href=\{katexStyles\}/);
 		assert.ok(
 			!encryptorSource.includes('import "@/styles/expressive-code.css";'),
 			"global Expressive Code styles must not be duplicated by encryption",
@@ -273,6 +275,15 @@ describe("Last modified time regressions", () => {
 });
 
 describe("Fullscreen banner layout regressions", () => {
+	it("places the right sidebar in its own column before the main article arrives", () => {
+		assert.match(mainGridLayoutSource, /<RightSideBar\s+class=\{[^}]*rightSidebarClass/);
+		assert.doesNotMatch(mainGridLayoutSource, /\.right-sidebar-container\s*\{[^}]*display:\s*contents/);
+		const classes = gridLayoutUtilsSource.split("const rightSidebarClass =")[1].split("let desktopMainPos")[0];
+		assert.match(classes, /lg:row-start-1/);
+		assert.match(classes, /lg:col-start-3 lg:col-end-4/);
+		assert.match(classes, /lg:col-start-2 lg:col-end-3/);
+	});
+
 	it("does not apply the standard banner sticky compensation in fullscreen", () => {
 		assert.match(
 			bannerStyles,

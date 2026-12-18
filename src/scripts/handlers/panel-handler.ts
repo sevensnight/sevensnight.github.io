@@ -17,18 +17,7 @@ interface PanelConfig {
  */
 export class PanelHandler {
 	private panels: PanelConfig[] = [
-		{
-			id: "display-setting",
-			ignoreElements: ["display-setting", "display-settings-switch"],
-		},
-		{
-			id: "nav-menu-panel",
-			ignoreElements: ["nav-menu-panel", "nav-menu-switch"],
-		},
-		{
-			id: "search-panel",
-			ignoreElements: ["search-panel", "search-bar", "search-switch"],
-		},
+		// 搜索、设置和移动菜单由各自的导航控件同步管理焦点及展开状态。
 		{
 			id: "mobile-toc-panel",
 			ignoreElements: ["mobile-toc-panel", "mobile-toc-switch"],

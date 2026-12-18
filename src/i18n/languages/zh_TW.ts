@@ -6,6 +6,12 @@ export const zh_TW: Translation = {
 	[Key.about]: "關於我們",
 	[Key.archive]: "歸檔",
 	[Key.search]: "搜尋",
+	[Key.searchPending]: "搜尋中…",
+	[Key.searchResults]: "搜尋結果",
+	[Key.searchNoResults]: "找不到相關內容",
+	[Key.searchError]: "目前無法搜尋，請稍後再試",
+	[Key.navMenu]: "導覽選單",
+	[Key.skipToContent]: "跳到正文",
 	[Key.other]: "其他",
 
 	// 導航欄標題

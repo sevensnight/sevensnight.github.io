@@ -25,7 +25,7 @@ class PanelManager {
 				"is-theme-transitioning",
 			);
 
-			if (isThemeTransitioning) {
+			if (isThemeTransitioning || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 				// 主题切换期间，直接显示面板，不设置pointer-events: none
 				panel.classList.remove("float-panel-closed");
 				panel.style.opacity = "1";
@@ -66,7 +66,7 @@ class PanelManager {
 				"is-theme-transitioning",
 			);
 
-			if (isThemeTransitioning) {
+			if (isThemeTransitioning || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 				// 主题切换期间，直接关闭面板，不设置pointer-events: none
 				panel.classList.add("float-panel-closed");
 				panel.style.opacity = "";
@@ -109,6 +109,8 @@ class PanelManager {
 
 		if (shouldOpen) {
 			await this.closeAllPanelsExcept(panelId);
+			panel.inert = false;
+			document.querySelector(`[aria-controls="${panelId}"]`)?.setAttribute("aria-expanded", "true");
 			await this.animateIn(panel);
 			this.activePanels.add(panelId);
 			this.panelStack = this.panelStack.filter((id) => id !== panelId);
@@ -126,6 +128,8 @@ class PanelManager {
 	async closePanel(panelId: PanelId): Promise<void> {
 		const panel = document.getElementById(panelId);
 		if (panel && !panel.classList.contains("float-panel-closed")) {
+			panel.inert = true;
+			document.querySelector(`[aria-controls="${panelId}"]`)?.setAttribute("aria-expanded", "false");
 			await this.animateOut(panel);
 			this.activePanels.delete(panelId);
 			this.panelStack = this.panelStack.filter((id) => id !== panelId);

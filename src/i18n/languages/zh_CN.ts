@@ -6,6 +6,12 @@ export const zh_CN: Translation = {
 	[Key.about]: "关于我",
 	[Key.archive]: "归档",
 	[Key.search]: "搜索",
+	[Key.searchPending]: "搜索中…",
+	[Key.searchResults]: "搜索结果",
+	[Key.searchNoResults]: "没有找到相关内容",
+	[Key.searchError]: "搜索暂时不可用，请稍后重试",
+	[Key.navMenu]: "导航菜单",
+	[Key.skipToContent]: "跳到正文",
 	[Key.other]: "其他",
 
 	// 导航栏标题

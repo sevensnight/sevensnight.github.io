@@ -6,6 +6,12 @@ export const en: Translation = {
 	[Key.about]: "About",
 	[Key.archive]: "Archive",
 	[Key.search]: "Search",
+	[Key.searchPending]: "Searching…",
+	[Key.searchResults]: "Search results",
+	[Key.searchNoResults]: "No results found",
+	[Key.searchError]: "Search is unavailable. Please try again later.",
+	[Key.navMenu]: "Navigation menu",
+	[Key.skipToContent]: "Skip to main content",
 	[Key.other]: "Other",
 
 	// Navigation bar titles

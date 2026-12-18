@@ -319,6 +319,34 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
   overflow: hidden !important;
 }
 
+#banner-wrapper:has(#banner-carousel) {
+  touch-action: pan-y pinch-zoom;
+}
+
+@keyframes bannerKenBurns {
+  from { transform: scale(1.03); }
+  to { transform: scale(1.13); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .banner-kb {
+    animation: bannerKenBurns var(--banner-kb-duration) ease-out forwards;
+  }
+}
+
+.banner-paused .banner-kb,
+.banner-offscreen .waves > .parallax use {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #banner-wrapper :is(.banner-title, .banner-subtitle, .page-overlay-title, .page-overlay-meta),
+  #banner-wrapper .waves > .parallax use {
+    animation: none !important;
+    will-change: auto !important;
+  }
+}
+
 /* ==========================================================================
    桌面端样式 (1280px+)
    ========================================================================== */

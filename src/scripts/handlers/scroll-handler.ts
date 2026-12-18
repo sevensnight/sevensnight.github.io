@@ -3,13 +3,13 @@
  * 管理页面滚动相关的功能，包括自定义滚动条和滚动监听
  */
 
+import katexStyles from "../../styles/katex.css?url";
+
 /**
  * 滚动处理器类
  * 负责自定义滚动条初始化和滚动事件管理
  */
 export class ScrollHandler {
-	private katexScrollbarStyleAdded = false;
-
 	/**
 	 * 初始化自定义滚动条
 	 * 为 KaTeX 公式添加水平滚动支持
@@ -29,59 +29,22 @@ export class ScrollHandler {
 			element.parentNode.insertBefore(container, element);
 			container.appendChild(element);
 
-			// 使用 CSS 滚动条
-			container.style.cssText = `
-				overflow-x: auto;
-				scrollbar-width: thin;
-				scrollbar-color: rgba(0,0,0,0.3) transparent;
-			`;
-
-			// 添加 webkit 自定义滚动条样式（只添加一次）
-			this.addKatexScrollbarStyle();
-
 			element.setAttribute("data-scrollbar-initialized", "true");
 		});
 	}
 
 	/**
-	 * 添加 KaTeX 滚动条样式（只添加一次）
-	 */
-	private addKatexScrollbarStyle(): void {
-		if (this.katexScrollbarStyleAdded) {
-			return;
-		}
-
-		const style = document.createElement("style");
-		style.textContent = `
-			.katex-display-container::-webkit-scrollbar {
-				height: 6px;
-			}
-			.katex-display-container::-webkit-scrollbar-track {
-				background: transparent;
-			}
-			.katex-display-container::-webkit-scrollbar-thumb {
-				background: rgba(0,0,0,0.3);
-				border-radius: 3px;
-			}
-			.katex-display-container::-webkit-scrollbar-thumb:hover {
-				background: rgba(0,0,0,0.5);
-			}
-		`;
-
-		if (!document.head.querySelector("style[data-katex-scrollbar]")) {
-			style.setAttribute("data-katex-scrollbar", "true");
-			document.head.appendChild(style);
-			this.katexScrollbarStyleAdded = true;
-		}
-	}
-
-	/**
-	 * 检查并加载 KaTeX 样式
+	 * Markdown 已在构建时输出样式。其他组件动态插入的公式按需补上样式。
 	 */
 	checkKatex(): void {
-		if (document.querySelector(".katex")) {
-			import("katex/dist/katex.css");
+		if (document.querySelector("link[data-katex]") || !document.querySelector(".katex")) {
+			return;
 		}
+		const link = document.createElement("link");
+		link.rel = "stylesheet";
+		link.href = katexStyles;
+		link.dataset.katex = "";
+		document.head.append(link);
 	}
 
 	/**

@@ -52,9 +52,14 @@
     @apply opacity-100;
   }
 
-  /* 悬停 frame 时显示复制按钮 */
-  .frame:hover .copy-btn {
+  .frame:hover .copy-btn,
+  .copy-btn:focus-visible {
     opacity: 1;
+  }
+
+  .copy-btn:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }
 
@@ -70,6 +75,18 @@
 }
 
 /* 长代码块沿用 Mizuki 原有的右上角折叠交互，由配置控制自动触发阈值。 */
+.expressive-code {
+  --code-collapse-preview-height: calc(var(--ec-codeLineHt, 1.5rem) * var(--code-collapse-preview-lines, 10));
+}
+
+/* 脚本接管前允许滚动全文。禁用 JS 或打印时直接展示整段代码。 */
+@media screen and (scripting: enabled) {
+  .expressive-code[data-collapse-preview]:not(.auto-collapsible) .frame pre {
+    max-height: var(--code-collapse-preview-height);
+    overflow: auto;
+  }
+}
+
 .expressive-code.auto-collapsible .frame {
   position: relative;
 }
@@ -123,8 +140,40 @@
   transition: transform 200ms ease;
 }
 
-.expressive-code.auto-collapsible.collapsed .collapse-toggle-btn svg {
+.expressive-code.auto-collapsible.expanded .collapse-toggle-btn svg {
   transform: rotate(180deg);
+}
+
+/* 折叠时把语言标识放在底部渐隐区，避免挡住右上角的操作。 */
+:root .expressive-code.auto-collapsible.collapsed .frame[data-language]::after {
+  top: auto;
+  bottom: 0.5rem;
+}
+
+:root .expressive-code .frame[data-language]:not(.has-title):not(.is-terminal):focus-within::after {
+  opacity: 0;
+}
+
+@media screen and (hover: none) and (scripting: enabled) {
+  /* 触屏没有悬停状态，给按钮预留独立空间，第一行仍可完整横向滚动。 */
+  .expressive-code .frame:not(.has-title):not(.is-terminal) {
+    padding-top: 1.75rem;
+    background: var(--codeblock-bg);
+    border-radius: var(--ec-brdRad, 0.75rem);
+  }
+
+  :root .expressive-code .frame[data-language]:not(.has-title):not(.is-terminal)::after {
+    inset: 0.6rem auto auto 0.75rem;
+    max-width: calc(100% - 7rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 1;
+  }
+
+  .expressive-code .copy-btn,
+  .expressive-code.auto-collapsible .collapse-toggle-btn {
+    opacity: 1;
+  }
 }
 
 .expressive-code.auto-collapsible .frame pre {
@@ -133,7 +182,7 @@
 }
 
 .expressive-code.auto-collapsible.collapsed .frame pre {
-  max-height: var(--code-collapse-preview-height, 16rem);
+  max-height: var(--code-collapse-preview-height);
   overflow: hidden;
 }
 
@@ -174,10 +223,11 @@
     width: 0.875rem;
     height: 0.875rem;
   }
+}
 
-  /* 隐藏语言标签以节省空间 */
-  .expressive-code [data-language]::before {
-    display: none !important;
+@media screen and (width < 768px) and (hover: hover) {
+  .expressive-code .frame[data-language]::after {
+    display: none;
   }
 }
 

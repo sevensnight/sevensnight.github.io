@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
+import {
+	pageCharacters,
+	partitionFont,
+	unicodeRanges,
+} from "../scripts/subset-cjk.mjs";
 
 const astroConfig = await readFile(
 	new URL("../astro.config.mjs", import.meta.url),
@@ -90,6 +95,40 @@ describe("Custom font loading boundary", () => {
 		assert.doesNotMatch(
 			fontCheckSource,
 			/join\(distDir,\s*"_astro",\s*"fonts"\)/,
+		);
+	});
+});
+
+describe("CJK font subsets", () => {
+	it("includes later typewriter lines and form hints without bundling scripts or styles", () => {
+		const points = pageCharacters(`<body>
+			<mizuki-typewriter data-text='["松窗","疏雨"]'>松窗</mizuki-typewriter>
+			<input placeholder="搜索"><p>&#x6d77;</p>
+			<style>/*云*/</style><script>const title = "竹"</script>
+		</body>`);
+		for (const c of "松窗疏雨搜索海") assert.ok(points.has(c.codePointAt(0)));
+		for (const c of "云竹") assert.ok(!points.has(c.codePointAt(0)));
+	});
+
+	it("covers each source codepoint once, including characters absent from the site", () => {
+		const points = (text) => new Set(Array.from(text, (c) => c.codePointAt(0)));
+		const all = points("松窗播放文章目录鹊𠮷");
+		const faces = partitionFont(
+			Object.fromEntries([...all].map((cp, i) => [cp, i + 1])),
+			points("松窗♬"),
+			{ musicPlayerPlay: "播放", archive: "目录" },
+			[points("窗文章"), points("文章目录")],
+		);
+		assert.deepEqual(new Set(faces[0]), points("松窗播放"));
+		assert.deepEqual(new Set(faces.at(-1)), points("鹊𠮷"));
+		assert.deepEqual(new Set(faces.flat()), all);
+		assert.equal(faces.flat().length, all.size);
+	});
+
+	it("merges consecutive Unicode values without claiming gaps", () => {
+		assert.equal(
+			unicodeRanges([0x3001, 0x3002, 0x3005, 0x2000b]),
+			"U+3001-3002,U+3005,U+2000B",
 		);
 	});
 });

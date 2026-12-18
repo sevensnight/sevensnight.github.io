@@ -94,15 +94,10 @@ const favicons: Favicon[] =
 	))
 }
 
-<!-- 字体通过构建脚本压缩到 /assets/font/ 目录，此处不再预加载以避免 404 -->
-<!-- 字体在构建时通过 scripts/compress-fonts.js 处理并复制到 dist/ -->
-
-<!-- 预连接 Iconify API 以减少图标加载延迟 -->
-<link rel="preconnect" href="https://api.iconify.design" crossorigin />
-
 <!-- Set the theme before the page is rendered to avoid a flash -->
 <script
 	is:inline
+	data-swup-ignore-script
 	define:vars={{
 		DEFAULT_THEME,
 		LIGHT_MODE,
@@ -194,7 +189,6 @@ const favicons: Favicon[] =
 
 		adjustPageScale();
 		window.addEventListener("resize", adjustPageScale);
-		document.addEventListener("swup:page:view", adjustPageScale);
 		window.addEventListener("orientationchange", adjustPageScale);
 	})();
 </script>

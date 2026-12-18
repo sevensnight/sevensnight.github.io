@@ -1,0 +1,24 @@
+@import "katex/dist/katex.css";
+
+.katex-display-container {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.3) transparent;
+}
+
+.katex-display-container::-webkit-scrollbar {
+  height: 6px;
+}
+
+.katex-display-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.katex-display-container::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 3px;
+}
+
+.katex-display-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.5);
+}

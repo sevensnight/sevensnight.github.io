@@ -1,5 +1,5 @@
 ---
-import "@/styles/encrypted-content.css";
+import encryptedStyles from "@/styles/encrypted-content.css?url";
 
 import { encryptContent } from "@utils/crypto-utils";
 
@@ -18,4 +18,5 @@ const htmlContent = await Astro.slots.render("default");
 const encryptedContent = encryptContent(htmlContent, String(password), slug);
 ---
 
+<link rel="stylesheet" href={encryptedStyles} />
 <PasswordProtection encryptedContent={encryptedContent} hint={hint} />

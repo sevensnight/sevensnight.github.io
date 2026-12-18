@@ -42,7 +42,7 @@ import { i18n } from "@i18n/translation";
 
 	document.addEventListener("astro:page-load", updateBackToHomeVisibility);
 	document.addEventListener(
-		"swup:contentReplaced",
+		"swup:page:view",
 		updateBackToHomeVisibility,
 	);
 </script>

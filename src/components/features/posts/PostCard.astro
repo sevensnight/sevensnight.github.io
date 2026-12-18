@@ -68,6 +68,9 @@ const homeContent = getPostHomeContent(
 	>
 		<a
 			href={url}
+			data-post-link
+			data-post-category={category || undefined}
+			data-post-pinned={pinned ? "true" : undefined}
 			class="transition group w-full block font-bold mb-3 text-3xl text-90
         hover:text-(--primary) dark:hover:text-(--primary)
         active:text-(--title-active) dark:active:text-(--title-active)
@@ -175,7 +178,7 @@ const homeContent = getPostHomeContent(
 					alt="Cover Image of the Post"
 					class="w-full h-full"
 					widths={[200, 400, 800]}
-					sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+					sizes="auto, (max-width: 767px) 100vw, (max-width: 1279px) 28vw, 300px"
 				/>
 			</a>
 		)

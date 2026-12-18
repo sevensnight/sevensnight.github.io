@@ -42,15 +42,6 @@ declare global {
 	interface Window {
 		swup: Swup | undefined;
 		closeAnnouncement: () => void;
-		pagefind: {
-			search: (query: string) => Promise<{
-				results: {
-					data: () => Promise<SearchResult>;
-				}[];
-			}>;
-		};
-
-		loadPagefind?: () => Promise<void>;
 		toggleFloatingTOC?: () => void;
 		mobileTOCInit?: () => void;
 		initSemifullScrollDetection?: () => void;

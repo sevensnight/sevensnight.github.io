@@ -45,7 +45,7 @@ export class CodeBlockCollapser {
 		);
 		this.setupCodeBlocks();
 		this.observePageChanges();
-		document.addEventListener("swup:pageView", () => this.setupCodeBlocks());
+		document.addEventListener("astro:page-load", () => this.setupCodeBlocks());
 	}
 
 	setupCodeBlocks(root = document) {
@@ -63,7 +63,10 @@ export class CodeBlockCollapser {
 	enhanceCodeBlock(codeBlock) {
 		const frame = codeBlock.querySelector(":scope > .frame");
 		const pre = frame?.querySelector(":scope > pre");
-		const lineCount = pre?.querySelectorAll(".ec-line").length ?? 0;
+		const lineCount =
+			Number(codeBlock.dataset.codeLineCount) ||
+			pre?.querySelectorAll(".ec-line").length || 0;
+		delete codeBlock.dataset.collapsePreview;
 
 		if (
 			!frame ||
@@ -81,30 +84,14 @@ export class CodeBlockCollapser {
 		);
 		codeBlock.dataset.codeLineCount = String(lineCount);
 		codeBlock.style.setProperty(
-			"--code-collapse-preview-height",
-			this.calculatePreviewHeight(pre),
+			"--code-collapse-preview-lines",
+			String(this.config.previewLines),
 		);
 
 		const button = this.createToggleButton();
 		frame.append(button);
 		this.updateButton(button, collapsed);
 		button.addEventListener("click", () => this.toggleCollapse(codeBlock, button));
-	}
-
-	calculatePreviewHeight(pre) {
-		const line = pre.querySelector(".ec-line");
-		const lineHeight = Number.parseFloat(
-			line ? getComputedStyle(line).lineHeight : "",
-		);
-		const preStyle = getComputedStyle(pre);
-		const verticalPadding =
-			Number.parseFloat(preStyle.paddingTop) +
-			Number.parseFloat(preStyle.paddingBottom);
-		const height =
-			(Number.isFinite(lineHeight) ? lineHeight : 24) *
-				this.config.previewLines +
-			(Number.isFinite(verticalPadding) ? verticalPadding : 0);
-		return `${height}px`;
 	}
 
 	createToggleButton() {

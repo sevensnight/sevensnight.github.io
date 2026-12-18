@@ -6,6 +6,7 @@ export interface NavMenuPanelProps {
 
 export interface DropdownMenuProps {
 	link: NavBarLink;
+	menuId: string;
 	class?: string;
 }
 

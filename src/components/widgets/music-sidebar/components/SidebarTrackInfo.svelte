@@ -68,7 +68,7 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 	} else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
 		event.preventDefault();
 		onSetVolume(Math.min(1, volume + 0.05));
-	} else if (event.key === "Enter") {
+	} else if (["Enter", " ", "m", "M"].includes(event.key)) {
 		event.preventDefault();
 		onToggleMute();
 	}
@@ -83,7 +83,7 @@ function handleVolumeKeyDown(event: KeyboardEvent) {
 		<span class="artist-text truncate">{currentSong.artist}</span>
 	</div>
 	<div class="meta-row">
-		<div class="time-label" aria-live="polite">
+		<div class="time-label">
 			<span>{currentTimeLabel}</span>
 			<span class="divider">/</span>
 			<span>{durationLabel}</span>

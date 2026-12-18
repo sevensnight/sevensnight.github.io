@@ -200,23 +200,23 @@ html.is-entering .transition-main {
 
 /* 减少动画的媒体查询 */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* 避免给长文中每个静态的公式符号和代码片段创建动画样式。 */
+  :where(:not(.katex *, .expressive-code code *)),
+  :where(:not(.katex *, .expressive-code code *))::before,
+  :where(:not(.katex *, .expressive-code code *))::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    /* 避免给原本没有过渡的正文节点也创建 transition: all 动画。 */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 
-  /* 保留TOC的平滑滚动，但减少其他滚动动画 */
-  html {
+  html,
+  table-of-contents#toc {
     scroll-behavior: auto !important;
   }
 
-  /* 确保TOC组件仍然有平滑滚动 */
-  table-of-contents#toc {
-    scroll-behavior: smooth !important;
-  }
 }
 
 /* 高对比度模式支持 */

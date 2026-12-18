@@ -21,7 +21,6 @@ class ThemeOptimizer {
 
 		// 从配置中获取是否在主题切换时隐藏代码块的设置
 		this.hideCodeBlocksDuringTransition = true; // 默认值为true
-		this.initFromConfig();
 
 		// 性能优化相关
 		this.isOptimizing = false;
@@ -51,109 +50,8 @@ class ThemeOptimizer {
 		// 初始化主题切换拦截
 		this.interceptThemeSwitch();
 
-		// 应用代码块过渡行为设置
-		this.applyCodeBlockTransitionBehavior();
-
-		// 设置 Swup 钩子以确保在页面切换时重新初始化
-		this.setupSwupHooks();
-
 		// 通知其他组件主题优化器已准备就绪
 		document.dispatchEvent(new CustomEvent("themeOptimizerReady"));
-	}
-
-	// ==================== Swup 钩子设置 ====================
-
-	setupSwupHooks() {
-		// 设置 Swup 钩子的函数
-		const setupHooks = () => {
-			if (window.swup) {
-				// 监听 page:view 事件
-				window.swup.hooks.on("page:view", () => {
-					// 页面切换后重新初始化代码块优化
-					setTimeout(() => {
-						this.observeCodeBlocks();
-						this.applyCodeBlockTransitionBehavior();
-						// 确保主题切换样式正确应用
-						this.forceApplyThemeTransitionStyles();
-					}, 100);
-				});
-
-				// 监听 content:replace 事件（更早触发）
-				window.swup.hooks.on("content:replace", () => {
-					// 内容替换时也重新应用代码块过渡行为
-					setTimeout(() => {
-						this.applyCodeBlockTransitionBehavior();
-						// 确保主题切换样式正确应用
-						this.forceApplyThemeTransitionStyles();
-					}, 50);
-				});
-
-				return true;
-			}
-			return false;
-		};
-
-		// 尝试立即设置 Swup 钩子
-		if (!setupHooks()) {
-			// 如果 Swup 尚未初始化，等待它加载
-			document.addEventListener("swup:enable", () => {
-				setupHooks();
-			});
-
-			// 额外的延迟重试机制，确保捕获到 Swup
-			const retryInterval = setInterval(() => {
-				if (setupHooks()) {
-					clearInterval(retryInterval);
-				}
-			}, 100);
-
-			// 最多重试 20 次（2 秒）
-			setTimeout(() => {
-				clearInterval(retryInterval);
-			}, 2000);
-		}
-	}
-
-	forceApplyThemeTransitionStyles() {
-		// 强制应用主题切换样式，确保在页面切换后也能正确工作
-		const codeBlocks = document.querySelectorAll(".expressive-code");
-
-		codeBlocks.forEach((block) => {
-			// 确保代码块有正确的类
-			if (this.hideCodeBlocksDuringTransition) {
-				block.classList.add("hide-during-transition");
-			} else {
-				block.classList.remove("hide-during-transition");
-			}
-
-			// 强制重新计算样式
-			void block.offsetWidth;
-		});
-
-		// 检查当前是否处于主题切换状态
-		const isTransitioning = document.documentElement.classList.contains(
-			"is-theme-transitioning",
-		);
-
-		if (isTransitioning) {
-			// 如果正在切换主题，确保样式立即应用
-			codeBlocks.forEach((block) => {
-				if (block.classList.contains("hide-during-transition")) {
-					block.style.setProperty(
-						"content-visibility",
-						"hidden",
-						"important",
-					);
-					block.style.setProperty("opacity", "0.99", "important");
-				}
-			});
-		} else {
-			// 如果不在切换状态，确保样式恢复正常
-			codeBlocks.forEach((block) => {
-				block.style.removeProperty("content-visibility");
-				block.style.removeProperty("opacity");
-			});
-		}
 	}
 
 	// ==================== 配置初始化 ====================
@@ -174,51 +72,6 @@ class ThemeOptimizer {
 			}
 		} catch (error) {
 			this.hideCodeBlocksDuringTransition = true; // 默认启用隐藏
-		}
-	}
-
-	applyCodeBlockTransitionBehavior() {
-		// 应用代码块在主题切换期间的行为设置
-		const codeBlocks = document.querySelectorAll(".expressive-code");
-
-		codeBlocks.forEach((block) => {
-			if (this.hideCodeBlocksDuringTransition) {
-				// 默认行为：添加类以便在主题切换时隐藏
-				block.classList.add("hide-during-transition");
-			} else {
-				// 如果配置为不隐藏，移除类
-				block.classList.remove("hide-during-transition");
-			}
-		});
-
-		// 确保临时样式表中的规则与当前设置一致
-		this.updateTempStyleSheet();
-	}
-
-	updateTempStyleSheet() {
-		// 如果临时样式表存在，更新其内容以反映当前设置
-		if (this.tempStyleSheet) {
-			// 获取当前内容
-			let content = this.tempStyleSheet.textContent;
-
-			// 更新代码块隐藏规则
-			const hideRule = `.is-theme-transitioning .expressive-code {
-        content-visibility: hidden !important;
-        /* 避免闪烁 */
-        opacity: 0.99;
-      }`;
-
-			const showRule = `.is-theme-transitioning .expressive-code:not(.hide-during-transition) {
-        /* 保持代码块可见，但禁用过渡效果 */
-        content-visibility: visible !important;
-        opacity: 1 !important;
-      }`;
-
-			// 检查是否已存在这些规则，如果不存在则添加
-			if (!content.includes(".is-theme-transitioning .expressive-code")) {
-				content += "\n" + hideRule + "\n" + showRule;
-				this.tempStyleSheet.textContent = content;
-			}
 		}
 	}
 
@@ -255,30 +108,17 @@ class ThemeOptimizer {
 		// 监听主题变化
 		this.setupThemeListener();
 
-		// 页面变化时重新观察
-		if (window.swup) {
-			window.swup.hooks.on("page:view", () => {
-				setTimeout(() => this.observeCodeBlocks(), 100);
-			});
-		}
+		// 布局常驻，切页后只观察新的代码块。避免对每个代码块强制同步排版。
+		document.addEventListener("swup:page:view", () => this.observeCodeBlocks());
 	}
 
 	observeCodeBlocks() {
+		this.codeBlockObserver.disconnect();
 		this.visibleBlocks.clear();
-
-		requestAnimationFrame(() => {
-			const codeBlocks = document.querySelectorAll(".expressive-code");
-			codeBlocks.forEach((block) => {
-				this.codeBlockObserver.observe(block);
-
-				// 根据配置设置代码块在主题切换时的行为
-				if (this.hideCodeBlocksDuringTransition) {
-					block.classList.add("hide-during-transition");
-				} else {
-					block.classList.remove("hide-during-transition");
-				}
-			});
-		});
+		for (const block of document.querySelectorAll(".expressive-code")) {
+			block.classList.toggle("hide-during-transition", this.hideCodeBlocksDuringTransition);
+			this.codeBlockObserver.observe(block);
+		}
 	}
 
 	setupThemeListener() {

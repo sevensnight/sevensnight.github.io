@@ -2,22 +2,24 @@
 import "@/styles/markdown.css";
 import "@/styles/markdown-extend.styl";
 import "@/styles/post-content-rails.css";
+import katexStyles from "@/styles/katex.css?url";
 
 interface Props {
 	class: string;
 	indexable?: boolean;
 }
 const className = Astro.props.class;
+// 检查已渲染的 HTML，代码示例中的 $ 或 LaTeX 文本不会误加载公式样式。
+const content = await Astro.slots.render("default");
+const hasMath = content.includes('class="katex"');
 ---
 
+{hasMath && <link rel="stylesheet" href={katexStyles} data-katex />}
 <div
 	data-pagefind-body={Astro.props.indexable === false ? undefined : ""}
 	class={`prose dark:prose-invert prose-base !max-w-none custom-md ${className}`}
->
-	<!--<div class="prose dark:prose-invert max-w-none custom-md">-->
-	<!--<div class="max-w-none custom-md">-->
-	<slot />
-</div>
+	set:html={content}
+/>
 
 <script>
 	document.addEventListener("click", function (e: MouseEvent) {

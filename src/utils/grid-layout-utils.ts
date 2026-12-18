@@ -148,12 +148,12 @@ export function calculateGridLayout(
 		.trim()
 		.replace(/\s+/g, " ");
 
-	// 右侧边栏容器类名
+	// 直接定位侧栏本身，避免正文 HTML 到达前右栏先占用中间列。
 	const rightSidebarClass = `
 		onload-animation
 		hidden
 		${tabletShowRightSidebar ? "md:block md:mb-4 md:max-w-(--layout-sidebar-width)" : "md:hidden"}
-		${desktopShowRightSidebar ? `lg:block lg:self-start lg:h-fit lg:mb-4 lg:max-w-(--layout-sidebar-width) ${desktopShowLeftSidebar ? "lg:col-start-3 lg:col-end-4" : "lg:col-start-2 lg:col-end-3"} lg:col-span-1` : "lg:hidden"}
+		${desktopShowRightSidebar ? `lg:block lg:mb-4 lg:row-start-1 lg:row-end-2 lg:max-w-(--layout-sidebar-width) ${desktopShowLeftSidebar ? "lg:col-start-3 lg:col-end-4" : "lg:col-start-2 lg:col-end-3"}` : "lg:hidden"}
 		${initialRightSidebarHidden ? "hidden-in-grid-mode" : ""}
 	`
 		.trim()

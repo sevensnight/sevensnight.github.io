@@ -1,3 +1,5 @@
+@import "@fancyapps/ui/dist/fancybox/fancybox.css";
+
 /* Fancybox 自定义样式 */
 .fancybox__container {
   --fancybox-bg: rgba(0, 0, 0, 0.9);

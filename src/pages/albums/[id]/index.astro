@@ -1,4 +1,5 @@
 ---
+import "../../../styles/albums.css";
 import { PhotoCard } from "@components/features/albums";
 import PasswordProtection from "@components/features/auth/PasswordProtection.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
@@ -57,11 +58,6 @@ if (isEncrypted) {
 >
 	<script>
 		import("../../../scripts/right-sidebar-layout.js");
-		import { loadIconify } from "../../../utils/icon-loader";
-
-		loadIconify().catch((error) => {
-			console.error("Failed to load Iconify:", error);
-		});
 	</script>
 
 	<!-- Cover Banner -->

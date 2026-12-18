@@ -127,8 +127,7 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 		postListLayoutEnabled={siteConfig.postListLayout?.enable ?? true}
 	/>
 
-	<!-- 全屏壁纸 - 始终渲染，通过 JS 控制显示隐藏 -->
-	<FullscreenWallpaper config={fullscreenWallpaperConfig} />
+	{fullscreenWallpaperConfig.enable && <FullscreenWallpaper config={fullscreenWallpaperConfig} />}
 
 	<!-- 全局图标加载器 -->
 	<IconifyLoader />
@@ -223,17 +222,17 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 
 					{
 						hasRightSidebarComponents && (
-							<div
+							<RightSideBar
 								class={`right-sidebar-container ${rightSidebarClass} ${transparentClass}`}
-							>
-								<RightSideBar headings={headings} />
-							</div>
+								headings={headings}
+							/>
 						)
 					}
 				</div>
 
 				<main
 					id="swup-container"
+					tabindex="-1"
 					class={`${mainContentClass} transition-main`}
 				>
 					<div
@@ -271,17 +270,6 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 			<FloatingControls headings={headings} />
 		</div>
 	</div>
-
-	<style>
-		.right-sidebar-container {
-			align-self: start;
-			display: contents;
-		}
-
-		.right-sidebar-container #right-sidebar {
-			height: fit-content;
-		}
-	</style>
 
 	<!-- 侧边栏TOC模式 -->
 	{

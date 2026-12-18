@@ -1,3 +1,5 @@
+export {};
+
 (() => {
 	if (window.mermaidInitialized) return;
 	window.mermaidInitialized = true;
@@ -439,11 +441,11 @@
 				await Promise.all(
 					batch.map(async (element, localIndex) => {
 						const code = element.getAttribute("data-mermaid-code");
-						if (!code) return;
+						if (!code || !element.isConnected) return;
 
 						disposeDiagramInteraction(element);
 						let attempts = 0;
-						while (attempts < 3) {
+						while (attempts < 3 && element.isConnected) {
 							try {
 								element.innerHTML =
 									'<div class="mermaid-loading">Rendering diagram...</div>';
@@ -525,6 +527,10 @@
 
 	async function ensureMermaidRendered() {
 		if (!document.querySelector(".mermaid[data-mermaid-code]")) return;
+		if (!themeObserver) {
+			setupMutationObserver();
+			hasThemeChanged();
+		}
 		try {
 			await loadMermaid();
 			await renderMermaidDiagrams();
@@ -546,27 +552,22 @@
 		document.addEventListener("astro:page-load", () => {
 			currentTheme = null;
 			retryCount = 0;
-			hasThemeChanged();
-			scheduleRender(100);
+			scheduleRender();
 		});
 		document.addEventListener("astro:before-swap", () => {
 			clearTimeout(renderTimer);
 			closeFullscreen();
 			cleanupMutationObserver();
 		});
-		document.addEventListener("astro:after-swap", () => {
-			setupMutationObserver();
-			scheduleRender();
-		});
 		document.addEventListener("visibilitychange", () => {
-			if (!document.hidden) scheduleRender(200);
+			if (!document.hidden && document.querySelector(
+				".mermaid[data-mermaid-code]:not(:has(.mermaid-viewport))",
+			)) scheduleRender(200);
 		});
 	}
 
 	function initialize() {
-		setupMutationObserver();
 		setupEventListeners();
-		hasThemeChanged();
 		window.renderMermaidDiagrams = ensureMermaidRendered;
 		scheduleRender();
 	}

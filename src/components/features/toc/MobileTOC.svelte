@@ -8,24 +8,24 @@ import { navigateToPage } from "../../../utils/navigation-utils";
 import { panelManager } from "../../../utils/panel-manager.js";
 import {
 	checkIsHomePage,
+	generateMobileTOC,
 	generatePostItems,
-	generateTOCItems,
-	getTOCConfig,
 	type PostItem,
 	scrollToHeading as scrollToHeadingUtil,
-	type TOCItem,
 } from "./hooks/useMobileTOC";
+import type { TOCItem } from "./types/toc";
 
 let tocItems: TOCItem[] = $state([]);
 let postItems: PostItem[] = $state([]);
 let activeId = $state("");
 let isHomePage = $state(false);
 
-let observer: IntersectionObserver | undefined;
-let initializing = false;
-let swupListenersRegistered = $state(false);
+// 目录关闭时无需测量文章中每个标题的位置。
+let headings: HTMLElement[] = [];
+let frame = 0;
 
 const togglePanel = async () => {
+	if (document.getElementById("mobile-toc-switch")?.getAttribute("aria-expanded") !== "true") init();
 	await panelManager.togglePanel("mobile-toc-panel");
 };
 
@@ -43,171 +43,62 @@ const navigateToPost = (url: string) => {
 	navigateToPage(url);
 };
 
-const updateActiveHeading = () => {
-	const headings = document.querySelectorAll("h1, h2, h3, h4, h5, h6");
-	const scrollTop = window.scrollY;
-	const offset = 100;
-
-	let currentActiveId = "";
-	headings.forEach((heading) => {
-		if (heading.id) {
-			const elementTop = (heading as HTMLElement).offsetTop - offset;
-			if (scrollTop >= elementTop) {
-				currentActiveId = heading.id;
-			}
-		}
-	});
-
-	activeId = currentActiveId;
-};
-
-const setupIntersectionObserver = () => {
-	const headings = document.querySelectorAll("h1, h2, h3, h4, h5, h6");
-
-	if (observer) {
-		observer.disconnect();
+function updateActiveHeading() {
+	let current = "";
+	for (const heading of headings) {
+		if (heading.getBoundingClientRect().top > 100) break;
+		current = heading.id;
 	}
+	activeId = current;
+}
 
-	observer = new IntersectionObserver(
-		(entries) => {
-			entries.forEach((entry) => {
-				if (entry.isIntersecting) {
-					activeId = entry.target.id;
-				}
-			});
-		},
-		{
-			rootMargin: "-80px 0px -80% 0px",
-			threshold: 0,
-		},
-	);
-
-	headings.forEach((heading) => {
-		if (heading.id) {
-			observer?.observe(heading);
-		}
-	});
-};
-
-const setupSwupListeners = () => {
-	if (
-		typeof window !== "undefined" &&
-		(
-			window as unknown as {
-				swup?: {
-					hooks: {
-						on: (event: string, cb: () => void) => void;
-						off: (event: string) => void;
-					};
-				};
-			}
-		).swup &&
-		!swupListenersRegistered
-	) {
-		const swup = (
-			window as unknown as {
-				swup: {
-					hooks: { on: (event: string, cb: () => void) => void };
-				};
-			}
-		).swup;
-
-		swup.hooks.on("page:view", () => {
-			setTimeout(() => init(), 200);
-		});
-
-		swupListenersRegistered = true;
-	} else if (!swupListenersRegistered) {
-		window.addEventListener("popstate", () => {
-			setTimeout(init, 200);
-		});
-		swupListenersRegistered = true;
-	}
-};
-
-const checkSwupAvailability = () => {
-	if (typeof window !== "undefined") {
-		const w = window as unknown as {
-			swup?: {
-				hooks: {
-					on: (event: string, cb: () => void) => void;
-					off: (event: string) => void;
-				};
-			};
-		};
-		if (w.swup) {
-			setupSwupListeners();
-		} else {
-			const checkSwup = () => {
-				if (w.swup) {
-					setupSwupListeners();
-					document.removeEventListener("swup:enable", checkSwup);
-				}
-			};
-
-			document.addEventListener("swup:enable", checkSwup);
-			setTimeout(() => {
-				if (w.swup) {
-					setupSwupListeners();
-					document.removeEventListener("swup:enable", checkSwup);
-				}
-			}, 1000);
-		}
-	}
-};
-
-const init = () => {
-	if (initializing) {
-		return;
-	}
-	initializing = true;
-
+function init() {
 	isHomePage = checkIsHomePage();
-	checkSwupAvailability();
-
-	if (isHomePage) {
-		tocItems = [];
-		postItems = generatePostItems();
-	} else {
-		const config = getTOCConfig();
-		tocItems = generateTOCItems(config);
-		postItems = [];
-		setupIntersectionObserver();
-		updateActiveHeading();
-	}
-
-	initializing = false;
-};
+	tocItems = isHomePage ? [] : generateMobileTOC();
+	postItems = isHomePage ? generatePostItems() : [];
+	headings = tocItems.flatMap(({ id }) => {
+		const heading = document.getElementById(id);
+		return heading ? [heading] : [];
+	});
+	updateActiveHeading();
+}
 
 onMount(() => {
-	setTimeout(init, 100);
-	window.addEventListener("scroll", updateActiveHeading, {
-		passive: true,
-	});
-
+	const trigger = document.getElementById("mobile-toc-switch");
+	// 切页和解锁文章时只刷新已经打开的面板。
+	window.mobileTOCInit = () => {
+		if (trigger?.getAttribute("aria-expanded") === "true") init();
+	};
+	const closeFromKeyboard = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || event.defaultPrevented || trigger?.getAttribute("aria-expanded") !== "true") return;
+		event.preventDefault();
+		void setPanelVisibility(false);
+		trigger.focus({ preventScroll: true });
+	};
+	document.addEventListener("keydown", closeFromKeyboard);
+	const schedule = () => {
+		if (frame || trigger?.getAttribute("aria-expanded") !== "true") return;
+		frame = requestAnimationFrame(() => {
+			frame = 0;
+			updateActiveHeading();
+		});
+	};
+	const reset = () => {
+		headings = [];
+		tocItems = [];
+		postItems = [];
+		if (trigger?.getAttribute("aria-expanded") === "true") void setPanelVisibility(false);
+	};
+	window.addEventListener("scroll", schedule, { passive: true });
+	document.addEventListener("swup:visit:start", reset);
 	return () => {
-		observer?.disconnect();
-		window.removeEventListener("scroll", updateActiveHeading);
-
-		const w = window as unknown as {
-			swup?: {
-				hooks: {
-					on: (event: string, cb: () => void) => void;
-					off: (event: string) => void;
-				};
-			};
-		};
-		if (w.swup) {
-			w.swup.hooks.off("page:view");
-		}
-
-		swupListenersRegistered = false;
+		delete window.mobileTOCInit;
+		document.removeEventListener("keydown", closeFromKeyboard);
+		document.removeEventListener("swup:visit:start", reset);
+		window.removeEventListener("scroll", schedule);
+		cancelAnimationFrame(frame);
 	};
 });
-
-if (typeof window !== "undefined") {
-	(window as unknown as { mobileTOCInit?: () => void }).mobileTOCInit = init;
-}
 
 const getLevelPadding = (level: number): string => {
 	const base = "12px";
@@ -237,7 +128,9 @@ const getActivePadding = (level: number): string => {
 
 <button
 	onclick={togglePanel}
-	aria-label="Table of Contents"
+	aria-label={i18n(I18nKey.tableOfContents)}
+	aria-controls="mobile-toc-panel"
+	aria-expanded="false"
 	id="mobile-toc-switch"
 	class="btn-plain scale-animation rounded-lg h-11 w-11 active:scale-90 lg:hidden! theme-switch-btn"
 >
@@ -246,6 +139,7 @@ const getActivePadding = (level: number): string => {
 
 <div
 	id="mobile-toc-panel"
+	inert
 	class="float-panel float-panel-closed mobile-toc-panel absolute md:w-[20rem] w-[calc(100vw-2rem)] top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-4"
 >
 	<div class="flex items-center justify-between mb-4">
@@ -304,12 +198,12 @@ const getActivePadding = (level: number): string => {
 					class="toc-item level-{item.level}"
 					class:active={activeId === item.id}
 					style="padding-left: {activeId === item.id
-						? getActivePadding(item.level)
-						: getLevelPadding(item.level)}"
+						? getActivePadding(item.depth + 1)
+						: getLevelPadding(item.depth + 1)}"
 				>
-					{#if item.level === 1}
+					{#if item.depth === 0}
 						<span class="badge">{item.badge}</span>
-					{:else if item.level === 2}
+					{:else if item.depth === 1}
 						<span class="dot-square"></span>
 					{:else}
 						<span class="dot-small"></span>

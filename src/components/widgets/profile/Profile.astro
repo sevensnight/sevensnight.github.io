@@ -28,9 +28,10 @@ import UmamiStats from "../site-stats/UmamiStats.astro";
 		<Image
 			src={profileConfig.avatar || ""}
 			alt="Profile Image of the Author"
-			class="mx-auto lg:w-full h-full lg:mt-0"
-			loading="eager"
-			fetchpriority="high"
+			class="mx-auto lg:w-full aspect-square lg:mt-0"
+			widths={[192, 256, 384, 512, 768]}
+			sizes="(min-width: 1280px) 256px, 192px"
+			loading="lazy"
 		/>
 	</a>
 	<div class="px-2">

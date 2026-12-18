@@ -189,7 +189,8 @@ onMount(() => {
 	unsubscribe = musicPlayerStore.subscribe((nextState) => {
 		state = nextState;
 	});
-	musicPlayerStore.initialize();
+	// 收起的悬浮入口没有曲目信息，首次展开时再取歌单。
+	if (!useFabEntry && showFloatingPlayer) void musicPlayerStore.initialize();
 });
 
 onDestroy(() => {
@@ -199,8 +200,6 @@ onDestroy(() => {
 	musicPlayerStore.destroy();
 });
 </script>
-
-<svelte:window onkeydown={handleVolumeKeyDown} />
 
 {#if shouldRenderFloatingUi}
 	{#if state.showError}
@@ -230,7 +229,7 @@ onDestroy(() => {
 					class="music-player-fab-shell"
 					transition:fly={{
 						y: 16,
-						duration: 280,
+						duration: typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280,
 						opacity: 0.12,
 						easing: cubicOut,
 					}}

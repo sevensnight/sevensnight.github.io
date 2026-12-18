@@ -9,11 +9,12 @@ let playerState = $state<MusicPlayerState>(musicPlayerStore.getState());
 let unsubscribe: (() => void) | undefined;
 
 function toggleControlCenter() {
+	void musicPlayerStore.initialize();
 	musicPlayerStore.toggleExpanded();
 }
 
 const currentSongTitle = $derived(
-	playerState.currentSong?.title || "音乐控制中心",
+	playerState.currentSong.url ? playerState.currentSong.title : "音乐控制中心",
 );
 const ariaLabel = $derived(
 	playerState.isExpanded
@@ -22,7 +23,7 @@ const ariaLabel = $derived(
 );
 const statusIcon = $derived(
 	playerState.isLoading
-		? "svg-spinners:90-ring-with-bg"
+		? "material-symbols:progress-activity"
 		: "material-symbols:music-note-rounded",
 );
 
@@ -43,12 +44,13 @@ onDestroy(() => {
 	class:playing={playerState.isPlaying}
 	class:loading={playerState.isLoading}
 	class="music-fab btn-card"
+	aria-expanded={playerState.isExpanded}
 	aria-label={ariaLabel}
 	title={ariaLabel}
 	onclick={toggleControlCenter}
 >
 	<span class="music-fab__icon" aria-hidden="true">
-		<Icon icon={statusIcon} />
+		<Icon icon={statusIcon} class={playerState.isLoading ? "motion-safe:animate-spin" : ""} />
 	</span>
 
 	{#if playerState.isPlaying}

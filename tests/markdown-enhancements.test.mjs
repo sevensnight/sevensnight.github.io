@@ -3,9 +3,11 @@ import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { ExpressiveCodeEngine } from "@expressive-code/core";
 import katex from "katex";
 import "katex/dist/contrib/mhchem.mjs";
 
+import { pluginCollapsePreview } from "../src/plugins/expressive-code/collapse-preview.ts";
 import {
 	encodePlantUML,
 	injectPlantUMLTheme,
@@ -39,6 +41,36 @@ describe("KaTeX mhchem integration", () => {
 });
 
 describe("Automatic code block collapse", () => {
+	it("reserves the configured preview height only for initially collapsed blocks", async () => {
+		const render = async (lines, overrides = {}) => {
+			const engine = new ExpressiveCodeEngine({
+				plugins: [pluginCollapsePreview({
+					enable: true,
+					lineThreshold: 20,
+					previewLines: 8,
+					defaultCollapsed: true,
+					...overrides,
+				})],
+			});
+			const { renderedGroupAst } = await engine.render({
+				code: Array(lines).fill("example").join("\n"),
+				language: "text",
+			});
+			return renderedGroupAst.properties;
+		};
+		const preview = await render(20);
+		assert.equal(preview["data-code-line-count"], 20);
+		assert.equal(preview["data-collapse-preview"], "");
+		assert.match(preview.style, /--code-collapse-preview-lines:8/);
+		for (const visible of [
+			await render(19),
+			await render(20, { enable: false }),
+			await render(20, { defaultCollapsed: false }),
+		]) {
+			assert.equal(visible["data-collapse-preview"], undefined);
+		}
+	});
+
 	it("reads validated settings and only collapses blocks at the threshold", () => {
 		const config = readCodeCollapseConfig({
 			dataset: {

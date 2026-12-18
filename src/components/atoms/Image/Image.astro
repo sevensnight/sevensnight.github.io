@@ -76,7 +76,7 @@ const responsiveProps = {
 };
 ---
 
-<div id={id} class:list={[className, "overflow-hidden relative"]}>
+<div id={id} class:list={[className, "overflow-hidden relative", { "image-placeholder": overlay }]}>
 	{overlay && (
 		<div class="transition absolute inset-0 dark:bg-black/10 bg-opacity-50 pointer-events-none" />
 	)}
@@ -123,3 +123,12 @@ const responsiveProps = {
 		)
 	}
 </div>
+
+<style>
+	.image-placeholder {
+		background: linear-gradient(125deg,
+			color-mix(in oklch, var(--primary) 10%, var(--card-bg)),
+			var(--card-bg) 60%,
+			color-mix(in oklch, var(--primary) 5%, var(--card-bg)));
+	}
+</style>

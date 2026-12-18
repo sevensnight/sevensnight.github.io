@@ -24,11 +24,20 @@ function handleClick(event: MouseEvent) {
 }
 
 function handleKeyDown(event: KeyboardEvent) {
-	if (event.key === "Enter" || event.key === " ") {
-		event.preventDefault();
-		const time = duration * 0.5;
-		onSeek(time);
-	}
+	if (!duration || event.altKey || event.metaKey || event.ctrlKey) return;
+	const positions: Record<string, number> = {
+		ArrowLeft: currentTime - 5,
+		ArrowDown: currentTime - 5,
+		ArrowRight: currentTime + 5,
+		ArrowUp: currentTime + 5,
+		Home: 0,
+		End: duration,
+		Enter: duration / 2,
+		" ": duration / 2,
+	};
+	if (!Object.hasOwn(positions, event.key)) return;
+	event.preventDefault();
+	onSeek(Math.max(0, Math.min(duration, positions[event.key])));
 }
 </script>
 
