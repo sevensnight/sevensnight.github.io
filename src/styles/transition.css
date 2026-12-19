@@ -151,30 +151,54 @@ html.is-animating.is-leaving .transition-swup-fade {
   to { opacity: 0; }
 }
 
-/* Keep interactive hover effects, but don't run thousands of independent
-   color transitions under a full-viewport snapshot. */
-.is-theme-transitioning :is(
+/* Recolor the controls, song titles and their decorations in the same
+   paint. A transition on ::before is independent of its host element. */
+html[data-theme-switch] :is(
   a, button, input, .card-base, .card-base-transparent, .float-panel,
-  .floating-toc-item, .meta-icon, .tag, .widget, .btn-regular, .btn-plain,
+  .floating-toc-item, #floating-toc-panel, .dropdown-content,
+  .meta-icon, .tag, .widget, .btn-card, .btn-regular, .btn-plain,
   .transition, .transition-all, .transition-colors, #navbar > div,
+  .track-list-item, .track-list-item .item-title,
   .copy-btn-icon, .copy-btn-icon svg, .admonition
-) {
+),
+html[data-theme-switch] :is(a, button, .admonition)::before {
   transition: none !important;
 }
 
-/* Without native snapshots, honor the configured code mask for the repaint.
-   Opacity leaves the height and the reader's scroll position intact. */
-@media (prefers-reduced-motion: no-preference) {
-  .is-theme-transitioning:not(.use-view-transition)
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* A single viewport-sized tint fades away over the live article. It has
+     no descendants, never intercepts input and never changes scroll geometry. */
+  html[data-layout-variant="post"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    pointer-events: none;
+    background: #10131a;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+
+  html.dark[data-layout-variant="post"] body::after {
+    background: #fff;
+  }
+
+  html[data-theme-switch="fade"] body::after {
+    opacity: .26;
+    transition: none;
+  }
+
+  /* Honor the existing fallback mask only for an unanimated repaint. */
+  html[data-theme-switch="instant"]
     #config-carrier[data-hide-code-blocks-during-transition="true"] ~ #main-panel .expressive-code {
     opacity: 0;
   }
 }
 
 /* 主题切换期间禁用复杂动画 */
-.is-theme-transitioning #header-waves .wave-layer,
-.is-theme-transitioning .sakura-canvas,
-.is-theme-transitioning .animation-element {
+html[data-theme-switch] #header-waves .wave-layer,
+html[data-theme-switch] .sakura-canvas,
+html[data-theme-switch] .animation-element {
   animation-play-state: paused !important;
 }
 

@@ -85,7 +85,7 @@ function toggleScheme() {
 	data-mode={mode}
 >
 	<div
-		class="absolute transition-all duration-300 ease-in-out"
+		class="absolute"
 		class:opacity-0={mode !== LIGHT_MODE}
 		class:rotate-180={mode !== LIGHT_MODE}
 	>
@@ -95,7 +95,7 @@ function toggleScheme() {
 		></Icon>
 	</div>
 	<div
-		class="absolute transition-all duration-300 ease-in-out"
+		class="absolute"
 		class:opacity-0={mode !== DARK_MODE}
 		class:rotate-180={mode !== DARK_MODE}
 	>
@@ -107,6 +107,12 @@ function toggleScheme() {
 </button>
 
 <style>
+	@media (prefers-reduced-motion: no-preference) {
+		.theme-switch-btn > div {
+			transition: opacity 150ms ease-out, rotate 180ms ease-out;
+		}
+	}
+
 	/* 确保主题切换按钮的背景色即时更新 */
 	.theme-switch-btn::before {
 		transition:

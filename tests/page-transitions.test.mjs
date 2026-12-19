@@ -107,7 +107,7 @@ test("rapid panel changes keep one interactive panel with consistent ARIA state"
 });
 
 function mockBrowser(t, reduced = false) {
-	const classes = new Set();
+	const dataset = {};
 	const transitions = [];
 	const frames = new Map();
 	let id = 0;
@@ -118,16 +118,7 @@ function mockBrowser(t, reduced = false) {
 	globalThis.cancelAnimationFrame = (frame) => frames.delete(frame);
 	globalThis.window = { matchMedia: () => ({ matches: reduced }) };
 	globalThis.document = {
-		documentElement: {
-			classList: {
-				add(...names) {
-					for (const name of names) classes.add(name);
-				},
-				remove(...names) {
-					for (const name of names) classes.delete(name);
-				},
-			},
-		},
+		documentElement: { dataset },
 		startViewTransition(update) {
 			const ready = Promise.withResolvers();
 			const finished = Promise.withResolvers();
@@ -155,7 +146,7 @@ function mockBrowser(t, reduced = false) {
 		])
 			delete globalThis[name];
 	});
-	return { classes, transitions, frames };
+	return { dataset, transitions, frames };
 }
 
 function mockHeadingJump(t) {
@@ -225,35 +216,76 @@ test("reader input or navigation cancels a pending heading correction", async (t
 });
 
 test("a delayed snapshot cannot override a later theme or end its animation", async (t) => {
-	const { classes, transitions } = mockBrowser(t);
+	const { dataset, transitions } = mockBrowser(t);
 	const updates = [];
 	transitionTheme(() => updates.push("old"));
 	transitionTheme(() => updates.push("latest"));
 	const [old, current] = transitions;
+	// The old view can be captured without changing any document styles.
+	assert.equal(dataset.themeSwitch, undefined);
+	current.update();
 	old.update();
 	old.finish();
 	await old.finished;
-	assert.ok(classes.has("use-view-transition"));
-	current.update();
+	assert.equal(dataset.themeSwitch, "snapshot");
 	current.finish();
 	await current.finished;
 	assert.deepEqual(updates, ["latest"]);
-	assert.equal(classes.size, 0);
+	assert.equal(dataset.themeSwitch, undefined);
 });
 
 test("switching back before the snapshot cancels the pending update", async (t) => {
-	const { transitions, classes } = mockBrowser(t);
+	const { transitions, dataset } = mockBrowser(t);
 	transitionTheme(() => assert.fail("stale update"));
 	cancelThemeTransition();
 	transitions[0].update();
 	transitions[0].finish();
 	await transitions[0].finished;
-	assert.equal(classes.size, 0);
+	assert.equal(dataset.themeSwitch, undefined);
+});
+
+test("posts repaint immediately and an interrupted fade cannot clear a newer switch", (t) => {
+	const { dataset, frames, transitions } = mockBrowser(t);
+	dataset.layoutVariant = "post";
+	const updates = [];
+	transitionTheme(() => updates.push(dataset.themeSwitch));
+	const first = [...frames.values()][0];
+	transitionTheme(() => updates.push(dataset.themeSwitch));
+	first();
+	assert.equal(transitions.length, 0);
+	assert.deepEqual(updates, ["fade", "fade"]);
+	assert.equal(frames.size, 1);
+	for (const run of frames.values()) run();
+	assert.deepEqual(dataset, { layoutVariant: "post" });
+});
+
+test("a post opened during a snapshot uses the new layout and cancels the old callback", async (t) => {
+	const { dataset, frames, transitions } = mockBrowser(t);
+	transitionTheme(() => assert.fail("stale update"));
+	dataset.layoutVariant = "post";
+	transitionTheme(() => assert.equal(dataset.themeSwitch, "fade"));
+	const [old] = transitions;
+	old.update();
+	old.finish();
+	await old.finished;
+	assert.equal(dataset.themeSwitch, "fade");
+	cancelThemeTransition();
+	assert.equal(frames.size, 0);
+	assert.equal(dataset.themeSwitch, undefined);
+});
+
+test("a post respects reduced motion even when a snapshot API is available", (t) => {
+	const { dataset, transitions, frames } = mockBrowser(t, true);
+	dataset.layoutVariant = "post";
+	transitionTheme(() => assert.equal(dataset.themeSwitch, "instant"));
+	assert.equal(transitions.length, 0);
+	for (const run of frames.values()) run();
+	assert.equal(dataset.themeSwitch, undefined);
 });
 
 for (const mode of ["reduced motion", "unsupported", "unavailable"]) {
-	test(`switches synchronously with ${mode} and releases temporary classes`, (t) => {
-		const { transitions, classes, frames } = mockBrowser(
+	test(`switches synchronously with ${mode} and clears the effect`, (t) => {
+		const { transitions, dataset, frames } = mockBrowser(
 			t,
 			mode === "reduced motion",
 		);
@@ -266,8 +298,8 @@ for (const mode of ["reduced motion", "unsupported", "unavailable"]) {
 		transitionTheme(() => changes++);
 		assert.equal(changes, 1);
 		assert.equal(transitions.length, 0);
-		assert.ok(!classes.has("use-view-transition"));
+		assert.equal(dataset.themeSwitch, "instant");
 		for (const run of frames.values()) run();
-		assert.equal(classes.size, 0);
+		assert.equal(dataset.themeSwitch, undefined);
 	});
 }

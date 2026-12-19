@@ -383,5 +383,5 @@ $effect(() => {
 		color: var(--btn-content);
 	}
 	:global(.custom-md .search-hit) { background: var(--btn-regular-bg); border-radius: .45rem; }
-	:global(::highlight(search-hit)) { background-color: #ffdf7c; color: #28211a; }
+	:global(:root::highlight(search-hit)) { background-color: #ffdf7c; color: #28211a; }
 </style>

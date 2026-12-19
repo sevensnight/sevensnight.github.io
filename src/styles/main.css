@@ -249,18 +249,13 @@ html {
   @apply cursor-zoom-in;
 }
 
-::selection {
+/* Let highlight inheritance carry the palette into nested math and code. */
+:root::selection {
   background-color: var(--selection-bg);
-  color: inherit;
-}
-
-/* 白天模式下选中文本的颜色 */
-:root:not(.dark) ::selection {
   color: #000000;
 }
 
-/* 夜间模式下选中文本的颜色 */
-:root.dark ::selection {
+:root.dark::selection {
   color: #ffffff;
 }
 

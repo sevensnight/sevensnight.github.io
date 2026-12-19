@@ -337,7 +337,7 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
 .banner-paused .banner-kb,
 .banner-steady .banner-kb,
 html.is-changing .banner-kb,
-html.is-theme-transitioning .banner-kb,
+html[data-theme-switch] .banner-kb,
 .banner-offscreen .wave-layer {
   animation-play-state: paused !important;
 }

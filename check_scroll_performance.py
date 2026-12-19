@@ -134,7 +134,6 @@ def check_queue(page, session, width, screenshots):
     panel.locator('[aria-label="暂停"]').wait_for()
     page.wait_for_timeout(600)
     assert rows.nth(1).get_attribute("aria-selected") == "true"
-    start_time = panel.locator(".time-label").inner_text()
     if screenshots:
         panel.screenshot(path=screenshots / f"music-queue-{width}.png")
     queue.hover()
@@ -142,9 +141,14 @@ def check_queue(page, session, width, screenshots):
     page.wait_for_timeout(250)
     top = queue.evaluate("el => el.scrollTop")
     assert top > 350, f"Wheel ignored or queue snapped to {top}"
-    page.wait_for_timeout(1450)
+    # Repaint the homepage while the player is active and the queue is scrolled.
+    themes = [check_theme(page, width), check_theme(page, width)]
+    assert queue.is_visible() and rows.nth(1).get_attribute("aria-selected") == "true"
+    assert panel.locator('[aria-label="暂停"]').is_visible(), "Theme switch paused the song"
+    start_time = panel.locator(".time-label").inner_text()
+    page.wait_for_timeout(1100)
     assert start_time != panel.locator(".time-label").inner_text(), "Playback did not advance"
-    assert abs(queue.evaluate("el => el.scrollTop") - top) <= 1, "Progress reset the scroll position"
+    assert abs(queue.evaluate("el => el.scrollTop") - top) <= 1, "Theme or progress reset the queue"
     panel.locator('[aria-label="下一首"]').click()
     page.wait_for_timeout(400)
     assert abs(queue.evaluate("el => el.scrollTop") - top) <= 1, "Track change moved the queue"
@@ -170,6 +174,7 @@ def check_queue(page, session, width, screenshots):
     panel.locator('[aria-label="暂停"]').click()
     page.locator(".music-fab").click()
     print(f"{width}px queue held at {top}px during playback, paging and locate OK")
+    return themes
 
 
 def check_article_queue(page, width):
@@ -196,14 +201,21 @@ def check_article_queue(page, width):
 
 
 def check_theme(page, width, reduced=False):
-    """Sample the page while its snapshots change, including the middle of a long post."""
+    """Measure until the visible fade ends, not just until the theme flag clears."""
     page.emulate_media(reduced_motion="reduce" if reduced else "no-preference")
     result = page.evaluate("""() => new Promise((resolve, reject) => {
         const root = document.documentElement;
         const dark = !root.classList.contains('dark');
         const h = root.scrollHeight, y = scrollY;
         let delta = 0, maxGap = 0, frames = 0, transitions = 0;
-        let changed = null, snapshot = false;
+        let changed = null, effect = null, fadeEnded = false;
+        const button = document.getElementById('scheme-switch');
+        const post = !!document.getElementById('post-container');
+        const onFadeEnd = event => {
+            if (event.target === document.body && event.pseudoElement === '::after' &&
+                event.propertyName === 'opacity') fadeEnded = true;
+        };
+        document.body.addEventListener('transitionend', onFadeEnd);
         const start = performance.now();
         let prev = start;
         function sample() {
@@ -211,28 +223,42 @@ def check_theme(page, width, reduced=False):
             maxGap = Math.max(maxGap, now - prev);
             prev = now;
             delta = Math.max(delta, Math.abs(scrollY - y), Math.abs(root.scrollHeight - h));
-            snapshot ||= root.classList.contains('use-view-transition');
+            effect ||= root.dataset.themeSwitch;
             if (root.classList.contains('dark') === dark && changed === null) {
                 changed = Math.round(now - start);
                 transitions = document.getAnimations().filter(a => a.transitionProperty === 'color').length;
             }
-            if (now - start > 12000) return reject(new Error('Theme did not settle'));
-            if (changed === null || root.classList.contains('is-theme-transitioning') || frames++ < 2) {
+            if (now - start > 12000) {
+                document.body.removeEventListener('transitionend', onFadeEnd);
+                return reject(new Error('Theme did not settle: ' + effect));
+            }
+            if (changed === null || window.themeOptimizer.isOptimizing ||
+                (effect === 'fade' && !fadeEnded) || frames++ < 2) {
                 return requestAnimationFrame(sample);
             }
+            document.body.removeEventListener('transitionend', onFadeEnd);
             resolve({changed_ms: changed, total_ms: Math.round(now - start),
                 max_gap_ms: Math.round(maxGap), max_shift_px: delta, color_transitions: transitions,
-                snapshot, code_theme: root.dataset.theme, dark});
+                post, effect, snapshot: effect === 'snapshot', code_theme: root.dataset.theme,
+                stored: localStorage.getItem('theme'), button: button.dataset.mode, dark,
+                clean: !root.hasAttribute('data-theme-switch'),
+                supports_snapshot: typeof document.startViewTransition === 'function'});
         }
-        document.getElementById('scheme-switch').click();
+        button.click();
+        effect = root.dataset.themeSwitch;
         requestAnimationFrame(sample);
     })""")
     print(f"{width}px theme reduced={reduced}", json.dumps(result))
     assert result["code_theme"] == ("github-dark" if result["dark"] else "github-light")
+    assert result["stored"] == result["button"] == ("dark" if result["dark"] else "light")
+    assert result["clean"], "Temporary theme styles did not clear"
     assert result["max_shift_px"] <= 1, "Theme switch moved the article or collapsed its code"
-    assert result["color_transitions"] < 500, "Text is animating per glyph again"
-    if reduced:
-        assert not result["snapshot"], "Reduced motion still starts a view transition"
+    # Allow individual hover effects, but catch whole groups like the 32 song titles.
+    assert result["color_transitions"] < 10, "Repeated color transitions during theme switch"
+    expected = "fade" if result["post"] else "snapshot"
+    if reduced or not result["supports_snapshot"]:
+        expected = "instant"
+    assert result["effect"] == expected, f"Unexpected theme effect: {result}"
     return result
 
 
@@ -321,7 +347,7 @@ def verify(browser, width, base, screenshots):
                 root.scrollWidth <= root.clientWidth + 1;
         }"""), "Unscoped control styles or horizontal overflow"
         if label == "home":
-            check_queue(page, session, width, screenshots)
+            results["home_theme"] = check_queue(page, session, width, screenshots)
         else:
             check_article_queue(page, width)
     page.evaluate("scrollTo({top: 2250, behavior: 'instant'})")
@@ -354,17 +380,31 @@ def verify(browser, width, base, screenshots):
         const root = document.documentElement;
         const post = document.getElementById('post-container');
         const settle = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const heights = [root.scrollHeight];
-        post.removeAttribute('data-blocks-measured');
+        const measure = async () => {
+            const heights = [root.scrollHeight];
+            post.removeAttribute('data-blocks-measured');
+            await settle();
+            heights.push(root.scrollHeight);
+            post.dataset.blocksMeasured = '';
+            await settle();
+            heights.push(root.scrollHeight);
+            return heights;
+        };
+        const initial = await measure();
+        scrollTo({top: 0, behavior: 'instant'});
+        window.codeBlockCollapser.expandAll();
         await settle();
-        heights.push(root.scrollHeight);
-        post.dataset.blocksMeasured = '';
+        const expanded = await measure();
+        window.codeBlockCollapser.collapseAll();
         await settle();
-        heights.push(root.scrollHeight);
-        return heights;
+        return {initial, expanded, collapsed: await measure()};
     }""")
-    assert max(heights) - min(heights) <= 1, f"Cached blocks changed article height {heights}"
-    results["article_heights_px"] = heights
+    for state, values in heights.items():
+        assert max(values) - min(values) <= 1, f"Cached {state} blocks changed article height {values}"
+    assert heights["expanded"][0] > heights["collapsed"][0], "Code controls did not toggle"
+    results["article_heights_px"] = heights["initial"]
+    results["expanded_heights_px"] = heights["expanded"]
+    results["collapsed_heights_px"] = heights["collapsed"]
     assert not exceptions, exceptions
     page.close()
     return results
