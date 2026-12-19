@@ -21,6 +21,14 @@ translations.deregister();
 const ENCRYPTED_POST_HOME_CONTENT = "postEncryptedMessage";
 
 describe("getPostHomeContent", () => {
+	it("hides private summaries and excerpts without a plaintext password field", () => {
+		const data = { encrypted: true, description: "private summary" };
+		assert.equal(getPostHomeContent(data, "private excerpt"), ENCRYPTED_POST_HOME_CONTENT);
+		assert.equal(getPostPublicDescription(data), ENCRYPTED_POST_HOME_CONTENT);
+		assert.equal(getPostHomeContent({ encrypted: true, hideHomeContent: false }, "private"),
+			ENCRYPTED_POST_HOME_CONTENT);
+	});
+
 	it("hides post content by default when a password is set", () => {
 		const content = getPostHomeContent(
 			{

@@ -84,7 +84,7 @@ const posterCoverUrl = coverFile?.src ?? coverSrc;
 const posterAvatarUrl = (await resolveImageMetadata(profileConfig.avatar ?? ""))?.src ?? profileConfig.avatar;
 
 // 判断是否为加密文章
-const isEncrypted = !!(entry.data.encrypted && entry.data.password);
+const isEncrypted = entry.data.encrypted;
 const publicDescription = getPostPublicDescription(
 	entry.data,
 	entry.data.title,
@@ -121,7 +121,7 @@ const jsonLd = {
 	lang={entry.data.lang}
 	setOGTypeArticle={true}
 	postSlug={postSlug}
-	headings={headings}
+	headings={isEncrypted ? [] : headings}
 	coverImage={ogCoverUrl}
 	canonicalUrl={canonicalUrl.href}
 	noIndex={isEncrypted || entry.data.draft}
@@ -247,8 +247,7 @@ const jsonLd = {
 			{
 				isEncrypted ? (
 					<Encryptor
-						password={entry.data.password}
-						slug={entry.id}
+						passwordEnv={entry.data.passwordEnv}
 						hint={entry.data.passwordHint}
 					>
 						<Markdown indexable={!isAlternatePath && !isEncrypted} class="mb-6 markdown-content onload-animation">

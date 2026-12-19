@@ -1,21 +1,18 @@
 ---
+import { getSecret } from "astro:env/server";
 import encryptedStyles from "@/styles/encrypted-content.css?url";
 
-import { encryptContent } from "@utils/crypto-utils";
+import { encryptContent, readPostPassword } from "@utils/crypto-utils";
 
 import PasswordProtection from "./PasswordProtection.astro";
+import type { EncryptorProps as Props } from "./types";
 
-export interface Props {
-	password: string | number;
-	slug: string;
-	hint?: string;
-}
-
-const { password, slug, hint = "" } = Astro.props;
+const { passwordEnv, hint = "" } = Astro.props;
+const password = readPostPassword(passwordEnv, getSecret);
 
 const htmlContent = await Astro.slots.render("default");
 
-const encryptedContent = encryptContent(htmlContent, String(password), slug);
+const encryptedContent = encryptContent(htmlContent, password);
 ---
 
 <link rel="stylesheet" href={encryptedStyles} />

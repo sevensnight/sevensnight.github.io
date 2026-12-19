@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -34,12 +36,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-media-${{ hashFiles('pnpm-lock.yaml', 'scripts/post-images.mjs', 'scripts/subset-cjk.mjs') }}-
       - run: pnpm test
+      - name: Restore encrypted article sources
+        run: pnpm run private:restore
+        env:
+          POST_SOURCE_KEY_MT19937: ${{ secrets.POST_SOURCE_KEY_MT19937 }}
       # Astro 会生成干净检出中尚不存在的 .astro/types.d.ts。
       - run: pnpm run check
       - run: pnpm run type-check
       - run: pnpm run build
         env:
           ENABLE_CONTENT_SYNC: "false"
+          POST_PASSWORD_MT19937: ${{ secrets.POST_PASSWORD_MT19937 }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

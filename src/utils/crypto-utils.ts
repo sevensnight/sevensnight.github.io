@@ -1,4 +1,4 @@
-import { createCipheriv, createHmac, pbkdf2Sync } from "node:crypto";
+import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 
 // 共享加密常量 — 客户端 PasswordProtection.astro 中的内联脚本必须保持同步
 export const CRYPTO_CONSTANTS = {
@@ -10,18 +10,22 @@ export const CRYPTO_CONSTANTS = {
 	VERIFY_PREFIX: "MIZUKI-VERIFY:", // 验证前缀：正确解密后内容以此开头
 } as const;
 
-/**
- * 使用 HMAC-SHA256 派生确定性字节
- */
-function deriveBytes(key: string, context: string, length: number): Buffer {
-	return createHmac("sha256", key).update(context).digest().subarray(0, length);
+export function readPostPassword(
+	name: string | undefined,
+	getSecret: (key: string) => string | undefined,
+): string {
+	if (!name || !/^POST_PASSWORD_[A-Z0-9_]+$/.test(name)) {
+		throw new Error("Missing or invalid post password variable name");
+	}
+	const password = getSecret(name);
+	if (!password?.trim()) throw new Error(`Missing build secret: ${name}`);
+	return password;
 }
 
 /**
  * 加密 HTML 内容
  *
- * 协议 v2：在明文前添加验证前缀，使客户端可以快速验证密码是否正确，
- * 无需等待完整 AES-GCM 解密失败。
+ * 保留客户端协议的验证前缀。每次加密都独立生成盐和 IV。
  *
  * 输出格式：base64(salt[16] + iv[12] + authTag[16] + ciphertext)
  * 其中 ciphertext = AES-256-GCM-encrypt("MIZUKI-VERIFY:" + html)
@@ -29,7 +33,6 @@ function deriveBytes(key: string, context: string, length: number): Buffer {
 export function encryptContent(
 	html: string,
 	password: string,
-	slug: string,
 ): string {
 	const {
 		PBKDF2_ITERATIONS,
@@ -41,8 +44,9 @@ export function encryptContent(
 
 	const plaintext = VERIFY_PREFIX + html;
 
-	const salt = deriveBytes(password, `salt:${slug}`, SALT_LENGTH);
-	const iv = deriveBytes(password, `iv:${slug}`, IV_LENGTH);
+	if (!password.trim()) throw new Error("Post password cannot be empty");
+	const salt = randomBytes(SALT_LENGTH);
+	const iv = randomBytes(IV_LENGTH);
 	const key = pbkdf2Sync(
 		password,
 		salt,

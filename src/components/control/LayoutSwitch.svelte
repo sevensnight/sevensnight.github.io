@@ -1,6 +1,7 @@
 <script lang="ts">
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import { readTabValue, writeTabValue } from "@utils/tab-storage";
 import { onMount } from "svelte";
 
 import { sidebarLayoutConfig, siteConfig } from "../../config";
@@ -41,12 +42,12 @@ function dispatchLayoutChange(layout: LayoutMode) {
 // localStorage 用于兼容其他组件（如 PostPage.astro）
 // TODO: 使用 sessionStorage 存储状态，关闭标签页即销毁。不应把缓存数据存在访客本地电脑上
 function updateStorage(layout: LayoutMode) {
-	sessionStorage.setItem("postListLayout", layout);
+	writeTabValue("postListLayout", layout);
 	localStorage.setItem("postListLayout", layout);
 }
 
 function getSavedSessionLayout(): LayoutMode | null {
-	return sessionStorage.getItem("postListLayout") as LayoutMode;
+	return readTabValue("postListLayout") as LayoutMode | null;
 }
 
 function switchLayout() {

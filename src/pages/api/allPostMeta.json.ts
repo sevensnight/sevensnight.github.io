@@ -11,7 +11,7 @@ export async function GET() {
 			description: getPostPublicDescription(post.data),
 			published: post.data.published.getTime(),
 			category: post.data.category || "",
-			password: !!post.data.password,
+			password: post.data.encrypted,
 		}))
 		// 按发布日期降序排列
 		.sort((a, b) => {

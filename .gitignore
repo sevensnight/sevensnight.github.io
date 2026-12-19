@@ -18,6 +18,11 @@ pnpm-debug.log*
 # environment variables
 .env
 .env.production
+.env.local
+.env.*.local
+
+# Editable originals. Only their authenticated archive belongs in Git.
+/src/content/posts/MT19937/
 
 # content repository (independent mode)
 /content/

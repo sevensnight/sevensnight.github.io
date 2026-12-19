@@ -135,6 +135,7 @@ const blurAmount = config.blur || 0;
 
 <script>
 	import { observeCarousel } from "../../scripts/motion";
+	import { readTabValue, writeTabValue } from "../../utils/tab-storage";
 
 	// 透明壁纸模式才需要这个图层。隐藏时不创建图片，也不运行后台轮播。
 	const layer = document.querySelector<HTMLElement>("[data-fullscreen-wallpaper]");
@@ -160,7 +161,7 @@ const blurAmount = config.blur || 0;
 			const slides = layer.querySelectorAll<HTMLTemplateElement>(`[data-wallpaper="${type}"]`);
 			if (!slides.length) return;
 			const key = `wallpaper_${type}_index`;
-			let index = Number(sessionStorage.getItem(key)) || 0;
+			let index = Number(readTabValue(key)) || 0;
 			if (!slides[index]) index = 0;
 
 			async function show(next: number) {
@@ -187,7 +188,7 @@ const blurAmount = config.blur || 0;
 					active?.remove();
 					active = picture;
 					viewport = type;
-					sessionStorage.setItem(key, String(next));
+					writeTabValue(key, String(next));
 				} catch {
 					// 资源失败时保持上一张，下一次轮播继续尝试其他图片。
 				} finally {

@@ -1,147 +1,81 @@
-/**
- * 加密系统端到端测试
- * 运行方式: node tests/crypto.test.mjs
- * 无需任何测试框架依赖
- */
-import { createCipheriv, createHmac, pbkdf2Sync } from "node:crypto";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { encryptContent, readPostPassword } from "../src/utils/crypto-utils.ts";
+import { unlockInTab } from "../src/components/features/auth/post-session.ts";
 
-// 从源文件复制的常量（必须与 crypto-utils.ts 保持同步）
-const CRYPTO_CONSTANTS = {
-	PBKDF2_ITERATIONS: 100000,
-	SALT_LENGTH: 16,
-	IV_LENGTH: 12,
-	AUTH_TAG_LENGTH: 16,
-	KEY_LENGTH: 32,
-	VERIFY_PREFIX: "MIZUKI-VERIFY:",
-};
-
-// === 服务端加密（复刻 crypto-utils.ts） ===
-function deriveBytes(key, context, length) {
-	return createHmac("sha256", key).update(context).digest().subarray(0, length);
+function tab() {
+	const values = new Map();
+	return {
+		getItem: (name) => values.get(name) ?? null,
+		setItem: (name, value) => values.set(name, value),
+		removeItem: (name) => values.delete(name),
+		values,
+	};
 }
 
-function encryptContent(html, password, slug) {
-	const { PBKDF2_ITERATIONS, SALT_LENGTH, IV_LENGTH, KEY_LENGTH, VERIFY_PREFIX } = CRYPTO_CONSTANTS;
-	const plaintext = VERIFY_PREFIX + html;
-	const salt = deriveBytes(password, `salt:${slug}`, SALT_LENGTH);
-	const iv = deriveBytes(password, `iv:${slug}`, IV_LENGTH);
-	const key = pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH, "sha256");
-	const cipher = createCipheriv("aes-256-gcm", key, iv);
-	const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-	const authTag = cipher.getAuthTag();
-	return Buffer.concat([salt, iv, authTag, encrypted]).toString("base64");
-}
+const password = "local-test-only";
+const html = "<p>中文测试 &amp; HTML</p>";
+const url = "/example/";
 
-// === 客户端解密（复刻 PasswordProtection.astro inline script） ===
-async function clientDecrypt(encData, password) {
-	const { PBKDF2_ITERATIONS, SALT_LENGTH, IV_LENGTH, AUTH_TAG_LENGTH, VERIFY_PREFIX } = CRYPTO_CONSTANTS;
-	const raw = Buffer.from(encData, "base64");
-	const salt = raw.subarray(0, SALT_LENGTH);
-	const iv = raw.subarray(SALT_LENGTH, SALT_LENGTH + IV_LENGTH);
-	const authTag = raw.subarray(SALT_LENGTH + IV_LENGTH, SALT_LENGTH + IV_LENGTH + AUTH_TAG_LENGTH);
-	const ciphertext = raw.subarray(SALT_LENGTH + IV_LENGTH + AUTH_TAG_LENGTH);
-
-	const combined = Buffer.concat([ciphertext, authTag]);
-
-	const enc = new TextEncoder();
-	const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
-	const aesKey = await crypto.subtle.deriveKey(
-		{ name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
-		keyMaterial, { name: "AES-GCM", length: 256 }, false, ["decrypt"],
-	);
-	const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, combined);
-	const decoded = new TextDecoder().decode(decrypted);
-
-	if (!decoded.startsWith(VERIFY_PREFIX)) {
-		throw new Error("Verification prefix mismatch");
+test("the production site encryptor and the browser unlocker interoperate", async () => {
+	for (const sample of [html, "", "日本語 한글", "<p> &amp; &lt; > ' \" </p>"]) {
+		const payload = encryptContent(sample, password);
+		assert.equal(await unlockInTab(payload, url, undefined, password), sample);
 	}
-	return decoded.substring(VERIFY_PREFIX.length);
-}
+});
 
-// === 测试用例 ===
-const testHtml = "<h1>Hello World</h1><p>这是一篇加密文章的内容</p>";
-const testPassword = "test-password-123";
-const testSlug = "encrypted-test-post";
+test("separate builds generate fresh salts, nonces and ciphertext", () => {
+	const a = Buffer.from(encryptContent(html, password), "base64");
+	const b = Buffer.from(encryptContent(html, password), "base64");
+	assert.notDeepEqual(a.subarray(0, 16), b.subarray(0, 16));
+	assert.notDeepEqual(a.subarray(16, 28), b.subarray(16, 28));
+	assert.notDeepEqual(a.subarray(44), b.subarray(44));
+});
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition, message) {
-	if (!condition) throw new Error(`Assertion failed: ${message}`);
-}
-
-async function test(name, fn) {
-	try {
-		await fn();
-		console.log(`  ✓ ${name}`);
-		passed++;
-	} catch (err) {
-		console.log(`  ✗ ${name}`);
-		console.log(`    ${err.message}`);
-		failed++;
+test("missing, blank or unrelated secrets stop publication", () => {
+	const key = "POST_PASSWORD_EXAMPLE";
+	const read = name => name === key ? password : undefined;
+	assert.equal(readPostPassword(key, read), password);
+	for (const name of [undefined, "", "PUBLIC_KEY", "POST_SOURCE_KEY_EXAMPLE", "POST_PASSWORD_OTHER"]) {
+		assert.throws(() => readPostPassword(name, read));
 	}
-}
-
-console.log("Encryption System Tests\n");
-
-await test("encrypt and decrypt with correct password", async () => {
-	const encrypted = encryptContent(testHtml, testPassword, testSlug);
-	assert(encrypted.length > 0, "ciphertext should not be empty");
-	const decrypted = await clientDecrypt(encrypted, testPassword);
-	assert(decrypted === testHtml, `decrypted content mismatch: got "${decrypted.slice(0, 30)}..."`);
+	assert.throws(() => readPostPassword(key, () => "  "));
+	assert.throws(() => encryptContent(html, ""));
 });
 
-await test("deterministic ciphertext for same inputs", () => {
-	const a = encryptContent(testHtml, testPassword, testSlug);
-	const b = encryptContent(testHtml, testPassword, testSlug);
-	assert(a === b, "same inputs should produce same ciphertext");
+test("an incorrect entry or changed payload never grants access", async () => {
+	const payload = encryptContent(html, password);
+	const storage = tab();
+	await assert.rejects(unlockInTab(payload, url, storage, "unrelated-test-value"));
+	const changed = Buffer.from(payload, "base64");
+	changed[changed.length - 1] ^= 1;
+	await assert.rejects(unlockInTab(changed.toString("base64"), url, storage, password));
+	assert.equal(storage.values.size, 0);
 });
 
-await test("reject wrong password", async () => {
-	const encrypted = encryptContent(testHtml, testPassword, testSlug);
-	let threw = false;
-	try {
-		await clientDecrypt(encrypted, "wrong-password");
-	} catch {
-		threw = true;
-	}
-	assert(threw, "wrong password should throw");
+test("a refresh reuses only the current page key, never the password", async () => {
+	const payload = encryptContent(html, password);
+	const storage = tab();
+	storage.setItem("page-password-" + url, "legacy");
+	assert.equal(await unlockInTab(payload, url, storage), undefined);
+	assert.equal(storage.values.size, 0);
+	assert.equal(await unlockInTab(payload, url, storage, password), html);
+	assert.equal(storage.values.size, 1);
+	assert.ok(!JSON.stringify([...storage.values]).includes(password));
+	assert.equal(await unlockInTab(payload, url, storage), html);
+	assert.equal(await unlockInTab(payload, "/other/", storage), undefined);
+	assert.equal(await unlockInTab(encryptContent(html, password), url, storage), undefined);
+	assert.equal(storage.values.size, 0);
 });
 
-await test("different slugs produce different ciphertext", () => {
-	const a = encryptContent(testHtml, testPassword, "slug-a");
-	const b = encryptContent(testHtml, testPassword, "slug-b");
-	assert(a !== b, "different slugs should produce different ciphertext");
+test("a storage restriction or corrupted cache does not break the password form", async () => {
+	const payload = encryptContent(html, password);
+	const deny = () => { throw new Error("blocked"); };
+	const storage = { getItem: deny, removeItem: deny, setItem: deny };
+	assert.equal(await unlockInTab(payload, url, storage, password), html);
+	const broken = tab();
+	broken.setItem("blog:post-key:" + url, payload.slice(0, 24) + ":???");
+	assert.equal(await unlockInTab(payload, url, broken), undefined);
+	assert.equal(broken.values.size, 0);
+	assert.equal(await unlockInTab(payload, url, { ...broken, setItem: deny }, password), html);
 });
-
-await test("CJK content round-trip", async () => {
-	const cjk = "<p>日本語テスト 中文测试 한국어 테스트</p>";
-	const encrypted = encryptContent(cjk, testPassword, testSlug);
-	const decrypted = await clientDecrypt(encrypted, testPassword);
-	assert(decrypted === cjk, "CJK content mismatch");
-});
-
-await test("empty content round-trip", async () => {
-	const encrypted = encryptContent("", testPassword, testSlug);
-	const decrypted = await clientDecrypt(encrypted, testPassword);
-	assert(decrypted === "", "empty content mismatch");
-});
-
-await test("special HTML characters round-trip", async () => {
-	const special = '<div class="test">&amp; &lt; &gt; "quotes" \'single\'</div>';
-	const encrypted = encryptContent(special, testPassword, testSlug);
-	const decrypted = await clientDecrypt(encrypted, testPassword);
-	assert(decrypted === special, "special HTML mismatch");
-});
-
-await test("CRYPTO_CONSTANTS have required fields", () => {
-	assert(CRYPTO_CONSTANTS.PBKDF2_ITERATIONS === 100000, "PBKDF2_ITERATIONS");
-	assert(CRYPTO_CONSTANTS.SALT_LENGTH === 16, "SALT_LENGTH");
-	assert(CRYPTO_CONSTANTS.IV_LENGTH === 12, "IV_LENGTH");
-	assert(CRYPTO_CONSTANTS.AUTH_TAG_LENGTH === 16, "AUTH_TAG_LENGTH");
-	assert(CRYPTO_CONSTANTS.KEY_LENGTH === 32, "KEY_LENGTH");
-	assert(CRYPTO_CONSTANTS.VERIFY_PREFIX === "MIZUKI-VERIFY:", "VERIFY_PREFIX");
-});
-
-console.log(`\nResults: ${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);

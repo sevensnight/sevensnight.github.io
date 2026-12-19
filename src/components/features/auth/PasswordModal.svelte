@@ -2,59 +2,45 @@
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { onMount } from "svelte";
+import { unlockInTab } from "./post-session";
+import { showUnlockedContent } from "./show-unlocked-content";
 
 const { hint = "" } = $props();
 
 let errorMessage = $state("");
 let isLoading = $state(false);
 let password = $state("");
+let form: HTMLFormElement;
 
-function dispatchUnlock(pwd: string) {
-	const event = new CustomEvent("password:unlock", {
-		detail: { password: pwd },
-		bubbles: true,
-		composed: true,
-	});
-	document.dispatchEvent(event);
+async function unlock(value?: string) {
+	if (isLoading) return;
+	const gate = form.closest<HTMLElement>("#password-protection");
+	const payload = gate?.dataset.postPayload;
+	const target = document.getElementById("decrypted-content");
+	if (!gate || !payload || !target) return;
+	let storage: Storage | undefined;
+	try { storage = window.sessionStorage; } catch { /* Storage disabled. */ }
+	errorMessage = "";
+	isLoading = true;
+	try {
+		const html = await unlockInTab(payload, location.pathname, storage, value);
+		// Navigation can detach the original form while Web Crypto is working.
+		if (html === undefined || !gate.isConnected || !target.isConnected) return;
+		password = "";
+		showUnlockedContent(gate, target, html);
+	} catch {
+		errorMessage = i18n(I18nKey.passwordIncorrect);
+	} finally {
+		isLoading = false;
+	}
 }
 
 function handleSubmit(e: Event) {
 	e.preventDefault();
-	if (password.trim()) {
-		dispatchUnlock(password);
-	}
+	if (password.trim()) void unlock(password);
 }
 
-function handleKeydown(e: KeyboardEvent) {
-	if (e.key === "Enter" && password.trim()) {
-		dispatchUnlock(password);
-	}
-}
-
-onMount(() => {
-	const handleLoading = ((e: CustomEvent<boolean>) => {
-		isLoading = e.detail;
-	}) as EventListener;
-
-	const handleError = ((e: CustomEvent<string>) => {
-		errorMessage = e.detail;
-		isLoading = false;
-	}) as EventListener;
-
-	const handleClearError = (() => {
-		errorMessage = "";
-	}) as EventListener;
-
-	document.addEventListener("password:loading", handleLoading);
-	document.addEventListener("password:error", handleError);
-	document.addEventListener("password:clear-error", handleClearError);
-
-	return () => {
-		document.removeEventListener("password:loading", handleLoading);
-		document.removeEventListener("password:error", handleError);
-		document.removeEventListener("password:clear-error", handleClearError);
-	};
-});
+onMount(() => { void unlock(); });
 </script>
 
 <div class="password-protection">
@@ -82,14 +68,13 @@ onMount(() => {
 			<p class="hint-text">{i18n(I18nKey.passwordHint)}: {hint}</p>
 		{/if}
 
-		<form class="password-form" onsubmit={handleSubmit}>
+		<form class="password-form" bind:this={form} onsubmit={handleSubmit}>
 			<input
 				type="password"
 				id="password-input"
 				placeholder={i18n(I18nKey.passwordPlaceholder)}
 				class="password-input"
 				bind:value={password}
-				onkeydown={handleKeydown}
 				disabled={isLoading}
 				autocomplete="off"
 			/>
@@ -106,7 +91,7 @@ onMount(() => {
 		</form>
 
 		{#if errorMessage}
-			<p class="error-message">{errorMessage}</p>
+			<p class="error-message" role="alert">{errorMessage}</p>
 		{/if}
 	</div>
 </div>

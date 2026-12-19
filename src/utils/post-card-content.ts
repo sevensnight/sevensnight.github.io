@@ -4,6 +4,7 @@ import { i18n } from "@/i18n/translation";
 export interface PostHomeContentData {
 	description?: string;
 	hideHomeContent?: boolean;
+	encrypted?: boolean;
 	password?: string | null;
 }
 
@@ -12,7 +13,7 @@ function hasPassword(password?: string | null): boolean {
 }
 
 export function shouldHidePostHomeContent(data: PostHomeContentData): boolean {
-	return data.hideHomeContent ?? hasPassword(data.password);
+	return data.hideHomeContent ?? (data.encrypted === true || hasPassword(data.password));
 }
 
 export function getPostHomeContent(
@@ -30,5 +31,6 @@ export function getPostPublicDescription(
 		return i18n(I18nKey.postEncryptedMessage);
 	}
 
-	return data.description || fallback;
+	// A public summary may be explicitly allowed, never a private body excerpt.
+	return data.description || (data.encrypted ? i18n(I18nKey.postEncryptedMessage) : fallback);
 }

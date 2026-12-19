@@ -1,7 +1,9 @@
 export interface PasswordProtectionProps {
 	encryptedContent: string;
+	hint?: string;
 }
 
 export interface EncryptorProps {
-	password: string | number;
+	passwordEnv?: string;
+	hint?: string;
 }

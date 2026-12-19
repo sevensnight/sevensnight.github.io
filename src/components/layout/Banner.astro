@@ -157,14 +157,15 @@ const hasBannerLink = !!siteConfig.banner.credit.url;
 							if (images.length === 0) {return null;}
 							if (images.length === 1) {return images[0];}
 
-							const lastIndex = sessionStorage.getItem(storageKey);
+							let lastIndex;
+							try { lastIndex = sessionStorage.getItem(storageKey); } catch { /* Optional cache. */ }
 							let newIndex;
 
 							do {
 								newIndex = Math.floor(Math.random() * images.length);
 							} while (newIndex === parseInt(lastIndex || "-1"));
 
-							sessionStorage.setItem(storageKey, newIndex.toString());
+							try { sessionStorage.setItem(storageKey, newIndex.toString()); } catch { /* Optional cache. */ }
 							return images[newIndex];
 						}
 						return images || null;

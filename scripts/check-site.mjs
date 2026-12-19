@@ -96,13 +96,14 @@ export async function checkSite(root = "dist", posts = "src/content/posts") {
 			errors.add(file + " → 文章 canonical 不匹配");
 		if (path === routePath(new URL(article, base))) articles.add(path);
 		if (entry.hasAttribute("data-draft")) errors.add(file + " → 检测到草稿");
-		if (
-			entry.hasAttribute("data-encrypted") &&
-			!/\bnoindex\b/i.test(
+		if (entry.hasAttribute("data-encrypted")) {
+			if (!/\bnoindex\b/i.test(
 				doc.querySelector('meta[name="robots"]')?.getAttribute("content") ?? "",
-			)
-		) {
-			errors.add(file + " → 加密文章缺少 noindex");
+			)) errors.add(file + " → 加密文章缺少 noindex");
+			if (!entry.querySelector("#password-protection")?.getAttribute("data-post-payload") ||
+				!entry.querySelector("#decrypted-content") || entry.querySelector(".custom-md")) {
+				errors.add(file + " → 加密文章未锁定");
+			}
 		}
 	}
 	for (const { file, target, id } of fragments) {

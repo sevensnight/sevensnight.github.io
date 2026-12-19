@@ -26,7 +26,9 @@ const postsCollection = defineCollection({
 
 		/* Page encryption fields */
 		encrypted: z.boolean().optional().default(false),
-		password: z.string().optional().default(""),
+		// The collection can be serialized. It must never contain the password.
+		password: z.never().optional(),
+		passwordEnv: z.string().regex(/^POST_PASSWORD_[A-Z0-9_]+$/).optional(),
 		passwordHint: z.string().optional().default(""),
 		hideHomeContent: z.boolean().optional(),
 
@@ -43,6 +45,8 @@ const postsCollection = defineCollection({
 		nextUrl: z.string().default(""),
 		_publishedDateOnly: z.boolean(),
 		_updatedDateOnly: z.boolean(),
+	}).refine((post) => post.encrypted === Boolean(post.passwordEnv), {
+		message: "Encrypted posts require encrypted: true and a POST_PASSWORD_ variable name in passwordEnv.",
 	}),
 });
 const specCollection = defineCollection({

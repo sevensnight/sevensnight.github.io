@@ -8,6 +8,7 @@ import {
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
+import { readTabValue, writeTabValue } from "@utils/tab-storage";
 import {
 	getDefaultBannerTitleEnabled,
 	getDefaultHue,
@@ -161,7 +162,7 @@ function resetWallpaperMode() {
 function resetLayout() {
 	currentLayout = defaultLayout;
 	localStorage.removeItem("postListLayout");
-	sessionStorage.removeItem("postListLayout");
+	writeTabValue("postListLayout", null);
 	const event = new CustomEvent("layoutChange", {
 		detail: { layout: defaultLayout },
 	});
@@ -233,7 +234,7 @@ function switchWallpaperMode(newMode: WALLPAPER_MODE) {
 function switchLayout() {
 	currentLayout = currentLayout === "list" ? "grid" : "list";
 	localStorage.setItem("postListLayout", currentLayout);
-	sessionStorage.setItem("postListLayout", currentLayout);
+	writeTabValue("postListLayout", currentLayout);
 	const event = new CustomEvent("layoutChange", {
 		detail: { layout: currentLayout },
 	});
@@ -276,7 +277,7 @@ onMount(() => {
 	ultrawidePostLayout = getStoredUltrawidePostLayout();
 
 	const savedLayout = siteConfig.postListLayout?.enable
-		? sessionStorage.getItem("postListLayout") ||
+		? readTabValue("postListLayout") ||
 			localStorage.getItem("postListLayout")
 		: null;
 	if (savedLayout === "list" || savedLayout === "grid") {

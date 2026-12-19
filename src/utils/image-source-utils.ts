@@ -1,7 +1,8 @@
 import path from "node:path";
 
 const imageFiles = import.meta.glob<ImageMetadata>(
-	"../**/*.{avif,gif,jpeg,jpg,png,svg,webp}",
+	// Even an unused glob import can emit the unencrypted original into dist.
+	["../**/*.{avif,gif,jpeg,jpg,png,svg,webp}", "!../content/posts/MT19937/**"],
 	{ import: "default" },
 );
 
