@@ -5,8 +5,20 @@
 #navbar > div {
   background: var(--card-bg);
   border-radius: var(--radius-large);
-  will-change: background, backdrop-filter, box-shadow;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+/* The strip above the viewport and closed popovers need no live blur. */
+#top-row #navbar > div.absolute,
+#top-row #navbar .float-panel-closed {
+  backdrop-filter: none !important;
+}
+
+/* Changing a panel's contents must not animate its dimensions. */
+#top-row :is(#mobile-toc-panel, #wallpaper-mode-panel, #display-setting, #nav-menu-panel, #search-panel) {
+  transition-property: opacity, translate, transform, background-color;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
 }
 
 /* 桌面端 - 亮色 */

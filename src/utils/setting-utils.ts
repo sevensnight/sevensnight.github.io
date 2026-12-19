@@ -3,6 +3,10 @@ import { DARK_MODE, DEFAULT_THEME, LIGHT_MODE } from "@constants/constants";
 import { fullscreenWallpaperConfig, sakuraConfig, siteConfig } from "@/config";
 import type { LIGHT_DARK_MODE, WALLPAPER_MODE } from "@/types/config";
 import { setCarouselMode } from "../scripts/motion";
+import {
+	cancelThemeTransition,
+	transitionTheme,
+} from "../scripts/theme-optimizer";
 
 export function getDefaultHue(): number {
 	const fallback = "250";
@@ -22,7 +26,8 @@ export function getHue(): number {
 export function setHue(hue: number): void {
 	const value = String(hue);
 	const style = document.documentElement.style;
-	if (style.getPropertyValue("--hue") !== value) style.setProperty("--hue", value);
+	if (style.getPropertyValue("--hue") !== value)
+		style.setProperty("--hue", value);
 	if (localStorage.getItem("hue") !== value) localStorage.setItem("hue", value);
 }
 
@@ -43,71 +48,20 @@ export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
 			break;
 	}
 
-	const needsThemeChange = currentIsDark !== targetIsDark;
 	const expectedTheme = targetIsDark ? "github-dark" : "github-light";
-	const needsCodeThemeUpdate = currentTheme !== expectedTheme;
-
-	if (!needsThemeChange && !needsCodeThemeUpdate) {
+	if (currentIsDark === targetIsDark) {
+		// This can also be a second click before the first snapshot is ready.
+		cancelThemeTransition();
+		if (currentTheme !== expectedTheme) {
+			document.documentElement.setAttribute("data-theme", expectedTheme);
+		}
 		return;
 	}
 
-	const performThemeChange = () => {
-		if (needsThemeChange) {
-			if (targetIsDark) {
-				document.documentElement.classList.add("dark");
-			} else {
-				document.documentElement.classList.remove("dark");
-			}
-		}
-
-		if (needsCodeThemeUpdate) {
-			const expressiveTheme = targetIsDark ? "github-dark" : "github-light";
-			document.documentElement.setAttribute("data-theme", expressiveTheme);
-		}
-	};
-
-	if (
-		needsThemeChange &&
-		document.startViewTransition &&
-		!window.matchMedia("(prefers-reduced-motion: reduce)").matches
-	) {
-		document.documentElement.classList.add(
-			"is-theme-transitioning",
-			"use-view-transition",
-		);
-
-		const transition = document.startViewTransition(() => {
-			performThemeChange();
-		});
-
-		transition.finished
-			.then(() => {
-				queueMicrotask(() => {
-					document.documentElement.classList.remove(
-						"is-theme-transitioning",
-						"use-view-transition",
-					);
-				});
-			})
-			.catch(() => {
-				document.documentElement.classList.remove(
-					"is-theme-transitioning",
-					"use-view-transition",
-				);
-			});
-	} else {
-		if (needsThemeChange) {
-			document.documentElement.classList.add("is-theme-transitioning");
-		}
-
-		performThemeChange();
-
-		if (needsThemeChange) {
-			requestAnimationFrame(() => {
-				document.documentElement.classList.remove("is-theme-transitioning");
-			});
-		}
-	}
+	transitionTheme(() => {
+		document.documentElement.classList.toggle("dark", targetIsDark);
+		document.documentElement.setAttribute("data-theme", expectedTheme);
+	});
 }
 
 export function setTheme(theme: LIGHT_DARK_MODE): void {

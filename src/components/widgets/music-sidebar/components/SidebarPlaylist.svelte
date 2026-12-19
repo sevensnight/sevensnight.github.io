@@ -15,7 +15,9 @@ interface Props {
 
 const { playlist, currentIndex, isPlaying, show, onClose, onPlaySong }: Props =
 	$props();
-const pageSize = 40;
+// The drawer displays at most five rows. Leave two more screens ready
+// without creating forty image and text nodes during the opening animation.
+const pageSize = 16;
 let limit = $state(pageSize);
 let search = $state("");
 let panel: HTMLDivElement;
@@ -31,7 +33,7 @@ const visible = $derived(filtered.slice(0, limit));
 
 // Search the entire approved queue, but mount covers only as the list scrolls.
 function showMore() {
-	if (limit < filtered.length && panel.scrollHeight - panel.scrollTop - panel.clientHeight < 240) {
+	if (limit < filtered.length && panel.scrollHeight - panel.scrollTop - panel.clientHeight < 320) {
 		limit += pageSize;
 	}
 }
@@ -40,6 +42,10 @@ async function locate() {
 	limit = Math.max(pageSize, currentIndex + 6);
 	search = "";
 	await tick();
+	if (currentIndex === 0 && panel) {
+		panel.scrollTop = 0;
+		return;
+	}
 	const active = panel?.querySelector<HTMLElement>(".is-current");
 	if (!active?.isConnected) return;
 	panel.scrollTop += active.getBoundingClientRect().top - panel.getBoundingClientRect().top -

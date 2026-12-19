@@ -6,11 +6,11 @@
 import { TRANSITION_CONFIG, type TransitionConfig } from "../core/swup-config";
 
 export class TransitionEffect {
-	private config: TransitionConfig;
+	private config: Partial<TransitionConfig>;
 	private root: HTMLElement;
 
 	constructor(config?: Partial<TransitionConfig>) {
-		this.config = { ...TRANSITION_CONFIG, ...config };
+		this.config = { ...config };
 		this.root = document.documentElement;
 	}
 
@@ -21,24 +21,25 @@ export class TransitionEffect {
 		const { duration, easing, easingOut, translateDistance, staggerDelay } =
 			this.config;
 
-		this.root.style.setProperty("--transition-duration", `${duration}ms`);
-		this.root.style.setProperty("--transition-easing", easing);
-		this.root.style.setProperty("--transition-easing-out", easingOut);
-		this.root.style.setProperty(
-			"--transition-translate",
-			translateDistance,
-		);
-		this.root.style.setProperty(
-			"--transition-stagger",
-			`${staggerDelay}ms`,
-		);
+		// Let responsive and reduced-motion CSS supply defaults. Writing
+		// desktop values inline would override the mobile rules on every page.
+		const set = (key: string, value?: string) => {
+			const property = `--transition-${key}`;
+			if (value === undefined) this.root.style.removeProperty(property);
+			else this.root.style.setProperty(property, value);
+		};
+		set("duration", duration === undefined ? undefined : `${duration}ms`);
+		set("easing", easing);
+		set("easing-out", easingOut);
+		set("translate", translateDistance);
+		set("stagger", staggerDelay === undefined ? undefined : `${staggerDelay}ms`);
 	}
 
 	/**
 	 * 重置为默认配置
 	 */
 	reset(): void {
-		this.config = { ...TRANSITION_CONFIG };
+		this.config = {};
 		this.applyConfig();
 	}
 
@@ -62,7 +63,7 @@ export class TransitionEffect {
 	 * 获取当前配置
 	 */
 	getConfig(): TransitionConfig {
-		return { ...this.config };
+		return { ...TRANSITION_CONFIG, ...this.config };
 	}
 
 	/**

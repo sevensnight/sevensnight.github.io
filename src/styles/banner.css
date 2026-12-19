@@ -8,21 +8,21 @@
    ========================================================================== */
 .banner-title {
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
-  animation: fadeInUp 1s ease-out;
+  animation: bannerTextIn 360ms var(--transition-easing) backwards;
   font-weight: bold;
 }
 
 .banner-subtitle {
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);
-  animation: fadeInUp 1s ease-out 0.3s both;
+  animation: bannerTextIn 320ms var(--transition-easing) 80ms backwards;
   min-height: 1.5em;
   line-height: 1.2;
 }
 
-@keyframes fadeInUp {
+@keyframes bannerTextIn {
   from {
     opacity: 0;
-    transform: translateY(30px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -335,6 +335,9 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
 }
 
 .banner-paused .banner-kb,
+.banner-steady .banner-kb,
+html.is-changing .banner-kb,
+html.is-theme-transitioning .banner-kb,
 .banner-offscreen .wave-layer {
   animation-play-state: paused !important;
 }
@@ -447,17 +450,20 @@ html[data-banner-title-enabled="false"] .banner-text-overlay {
   }
 }
 
-html.is-page-transitioning .banner-text-overlay {
-	display: none !important;
+/* Fade with the outgoing page. The next title can enter as soon as the
+   content is replaced, including on history and programmatic visits. */
+html.is-animating.is-leaving :is(.banner-text-overlay, .banner-page-overlay) {
+  opacity: 0 !important;
+  transition: opacity min(100ms, var(--transition-duration)) ease-out;
 }
 
 /* ==========================================================================
    移动端图片优化
    ========================================================================== */
-@media (width < 1280px) {
+@media (width < 1280px) and (prefers-reduced-motion: no-preference) {
   /* 移动端 banner 加载动画优化 */
-  .onload-animation-fade-in {
-    animation: mobile-fade-in 0.8s ease-out backwards !important;
+  #banner-wrapper .onload-animation-fade-in {
+    animation: mobile-fade-in 300ms ease-out backwards;
   }
 }
 
@@ -465,7 +471,7 @@ html.is-page-transitioning .banner-text-overlay {
 @keyframes mobile-fade-in {
   0% {
     opacity: 0;
-    transform: scale(1.1);
+    transform: scale(1.02);
   }
   100% {
     opacity: 1;
@@ -479,34 +485,24 @@ html.is-page-transitioning .banner-text-overlay {
 @media (width < 1280px) {
   #banner-wrapper {
     transition:
-      transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-      opacity 0.3s ease-out;
+      transform 200ms ease-out,
+      opacity 180ms ease-out;
     transform-origin: top center;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
   }
 
   .mobile-hide-banner {
-    transform: translateY(-100%) translateZ(0) !important;
+    transform: translateY(-0.5rem) !important;
     opacity: 0 !important;
     pointer-events: none !important;
     transition:
-      transform 0.3s ease-in,
-      opacity 0.2s ease-in !important;
+      transform 120ms ease-in,
+      opacity 120ms ease-in !important;
   }
 
   /* 手机端非首页时主内容区域从顶部开始 */
-  .absolute.w-full.z-30 {
-    transition: top 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s;
-  }
-
   .absolute.w-full.z-30.mobile-main-no-banner {
     top: 5.5rem !important;
     min-height: calc(100vh - 5.5rem) !important;
-    transition: top 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.2s !important;
   }
 }
 
@@ -948,49 +944,12 @@ html.is-page-transitioning .banner-text-overlay {
 .banner-page-overlay {
   align-items: center;
   justify-content: center;
-  will-change: opacity, transform, filter;
-}
-
-.banner-page-overlay .page-overlay-title {
-  will-change: opacity, transform, filter;
 }
 
 .banner-page-overlay .page-overlay-title.anim-in {
-  animation: overlayTitleIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+  animation: bannerTextIn 280ms var(--transition-easing) backwards;
 }
 
 .banner-page-overlay .page-overlay-meta.anim-in {
-  animation: overlayMetaIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
-}
-
-@keyframes overlayTitleIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px) scale(0.95);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-@keyframes overlayMetaIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 页面切换期间隐藏 */
-html.is-page-transitioning .banner-page-overlay {
-  opacity: 0 !important;
-  transform: none !important;
-  filter: none !important;
-  transition: none !important;
+  animation: bannerTextIn 240ms var(--transition-easing) 55ms backwards;
 }

@@ -38,8 +38,7 @@ let frame = 0;
 
 const togglePanel = async () => {
 	if (document.getElementById("mobile-toc-switch")?.getAttribute("aria-expanded") !== "true") init();
-	await panelManager.togglePanel("mobile-toc-panel");
-	updateActiveHeading(true);
+	if (await panelManager.togglePanel("mobile-toc-panel")) updateActiveHeading(true);
 };
 
 const setPanelVisibility = async (show: boolean): Promise<void> => {

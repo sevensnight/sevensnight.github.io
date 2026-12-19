@@ -1,5 +1,6 @@
 import { showArticleDialog } from "./article-dialog";
 import { copyText } from "./clipboard";
+import { updateFormulaOverflow } from "./formula-layout";
 import { hashTarget } from "./section-link";
 
 function control(label: string, onClick: (button: HTMLButtonElement) => void) {
@@ -94,17 +95,7 @@ export function mountFormulas(body: HTMLElement, signal: AbortSignal) {
 	if (signal.aborted || !body.isConnected) return;
 	const displays = [...body.querySelectorAll<HTMLElement>(".katex-display")];
 	const sizes = new ResizeObserver((entries) => {
-		// A resize can report both the wrapper and its child. Finish measuring
-		// every formula before toggling classes to avoid repeated layouts.
-		const changes = new Map<Element, boolean>();
-		for (const { target } of entries) {
-			const display = target.closest(".katex-display");
-			if (!display || changes.has(display)) continue;
-			changes.set(display, display.scrollWidth > display.clientWidth + 4);
-		}
-		for (const [display, overflow] of changes) {
-			display.classList.toggle("formula-scroll", overflow);
-		}
+		updateFormulaOverflow(entries.map(({ target }) => target));
 	});
 
 	displays.forEach((display, index) => {

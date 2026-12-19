@@ -1,4 +1,4 @@
-import { bannerMedia, observeCarousel } from "./motion";
+import { bannerMedia, getCarouselMode, observeCarousel } from "./motion";
 
 function initCarousel(container: HTMLElement) {
 	const wrapper = container.parentElement!;
@@ -41,6 +41,44 @@ function initCarousel(container: HTMLElement) {
 	const canShow = () => visible && (home || desktop.matches);
 	const canPlay = () => canShow() && !reduced && !hovering && !touch;
 
+	// A moving backdrop under the frosted navigation bar can require a
+	// new blur every frame. Sample once per layout, only in automatic mode.
+	// Keep the carousel, cross-fade and manual gestures on slower devices.
+	const pauseZoom = new Map<boolean, boolean>();
+	let sample = 0;
+	function adaptZoom(play: boolean) {
+		cancelAnimationFrame(sample);
+		const auto = getCarouselMode() === "auto";
+		container.classList.toggle("banner-steady", auto && !!pauseZoom.get(home));
+		if (!play || !auto || pauseZoom.has(home)) return;
+		const start = performance.now() + 500;
+		let previous = 0;
+		let frames = 0;
+		let slow = 0;
+		const measure = (now: number) => {
+			if (!canPlay() || document.hidden) return;
+			if (now >= start && !document.documentElement.classList.contains("is-changing")) {
+				if (previous) {
+					if (now - previous > 24) slow++;
+					frames++;
+				}
+				previous = now;
+			}
+			// The first frames may be smooth until the initial image decodes.
+			// Stop after a sustained slowdown or the first carousel interval.
+			if (frames === 30) {
+				if (slow >= 8 || now - start >= Math.min(interval, 4000)) {
+					pauseZoom.set(home, slow >= 8);
+					container.classList.toggle("banner-steady", slow >= 8);
+					return;
+				}
+				frames = slow = 0;
+			}
+			sample = requestAnimationFrame(measure);
+		};
+		sample = requestAnimationFrame(measure);
+	}
+
 	async function advance(step: number, manual = false) {
 		const track = currentTrack();
 		if (!canShow() || !track || track.frames.length < 2 || loading) return;
@@ -68,7 +106,7 @@ function initCarousel(container: HTMLElement) {
 			if (!reduced) {
 				next.classList.add("banner-kb");
 				fade = next.animate([{ opacity: 0 }, { opacity: 1 }], {
-					duration,
+					duration: container.classList.contains("banner-steady") ? Math.min(duration, 420) : duration,
 					easing: "ease-in-out",
 				});
 				await fade.finished;
@@ -89,6 +127,7 @@ function initCarousel(container: HTMLElement) {
 		clearInterval(timer);
 		const track = currentTrack();
 		const play = canPlay() && !!track && track.frames.length > 1;
+		adaptZoom(play);
 		container.classList.toggle("banner-paused", !play);
 		wrapper.classList.toggle("banner-offscreen", !canShow());
 		if (reduced) fade?.finish();

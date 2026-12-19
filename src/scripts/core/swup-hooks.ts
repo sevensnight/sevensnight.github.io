@@ -77,6 +77,18 @@ export class SwupHooksManager {
 		this.registerContentReplaceHook();
 		this.registerVisitStartHook();
 		this.registerPageViewHook();
+		// Swup starts its fallback timer before the next paint. On a long
+		// article the timer can expire during layout, before opacity even
+		// starts. Keep the transition classes until the actual fade ends.
+		window.swup.hooks.on("animation:in:end", async () => {
+			if (document.hidden) return;
+			const main = document.getElementById("swup-container");
+			const fade = main?.getAnimations?.().find(
+				(animation) => "transitionProperty" in animation && animation.transitionProperty === "opacity",
+			);
+			// A second navigation can cancel the first transition.
+			if (fade) await fade.finished.catch(() => {});
+		});
 		this.registerVisitEndHook();
 		this.updatePageOverlay();
 	}
@@ -106,9 +118,7 @@ export class SwupHooksManager {
 				if (isFullscreen && !isHomePage) {
 					const mainGrid = this.getCachedElement("#main-grid") as HTMLElement | null;
 					if (mainGrid) {
-						mainGrid.scrollIntoView({
-							behavior: args.options?.behavior ?? "auto",
-						});
+						mainGrid.scrollIntoView({ behavior: "instant" });
 						return true;
 					}
 				}
@@ -117,6 +127,9 @@ export class SwupHooksManager {
 					top: 0,
 					left: 0,
 					...args.options,
+					// Finish while the incoming page is transparent. The global
+					// smooth scroll would otherwise continue under the entrance.
+					behavior: "instant",
 				});
 				return true;
 			},
@@ -128,35 +141,11 @@ export class SwupHooksManager {
 	 * 处理链接点击时的初始状态
 	 */
 	private registerLinkClickHook(): void {
-		window.swup!.hooks.on("link:click", ((...args: unknown[]) => {
-			const hookArgs = args[1] as { el?: HTMLAnchorElement } | undefined;
-			const href = hookArgs?.el?.getAttribute("href") || "";
-			const targetPathname = (() => {
-				try {
-					return new URL(href, window.location.href).pathname;
-				} catch {
-					return href;
-				}
-			})();
-			const isSamePage = pathsEqual(targetPathname, window.location.pathname);
-
-			// 移除首次页面加载的延迟
-			document.documentElement.style.setProperty(
-				"--content-delay",
-				"0ms",
-			);
-
-			if (isSamePage) {
-				document.documentElement.classList.remove("is-page-transitioning");
-			} else {
-				document.documentElement.classList.add("is-page-transitioning");
-			}
-
-			// 处理 navbar 隐藏
+		window.swup!.hooks.on("link:click", () => {
 			if (this.bannerEnabled) {
 				this.handleNavbarHideOnLinkClick();
 			}
-		}) as (...args: unknown[]) => void);
+		});
 	}
 
 	/**
@@ -166,9 +155,14 @@ export class SwupHooksManager {
 	private registerContentReplaceHook(): void {
 		window.swup!.hooks.on("content:replace", () => {
 			this.clearCache();
-			this.syncMainContentPosition(
-				pathsEqual(window.location.pathname, url("/")),
-			);
+			document.getElementById("swup-container")?.setAttribute("data-navigated", "");
+			// Keep the delay local. Writing an inherited variable on <html>
+			// would restyle every descendant of the outgoing article.
+			document.getElementById("post-list-container")?.style.setProperty("--content-delay", "0ms");
+			// Move the panel only while the outgoing page is fully transparent.
+			const isHomePage = pathsEqual(window.location.pathname, url("/"));
+			this.handleBannerTextVisibility(isHomePage);
+			this.syncMainContentPosition(isHomePage);
 			this.ensureNavbarVisibleForFullscreen();
 			this.updatePageOverlay();
 
@@ -197,12 +191,7 @@ export class SwupHooksManager {
 
 			// 处理页面状态
 			const isHomePage = pathsEqual(visit.to.url, url("/"));
-			this.handleBodyClass(isHomePage);
-			this.handleBannerTextVisibility(isHomePage);
 			this.handleNavbarState(isHomePage);
-			this.handleMobileBannerVisibility(isHomePage);
-			this.syncMainContentPosition(isHomePage);
-			this.ensureNavbarVisibleForFullscreen();
 
 			// 扩展页面高度防止滚动动画跳跃
 			this.extendPageHeight(false);
@@ -218,15 +207,6 @@ export class SwupHooksManager {
 	 */
 	private registerPageViewHook(): void {
 		window.swup!.hooks.on("page:view", () => {
-			this.syncMainContentPosition(
-				pathsEqual(window.location.pathname, url("/")),
-			);
-			this.ensureNavbarVisibleForFullscreen();
-			this.updatePageOverlay();
-
-			// 扩展页面高度
-			this.extendPageHeight(false);
-
 			// 同步主题状态
 			this.syncThemeState();
 
@@ -240,16 +220,12 @@ export class SwupHooksManager {
 	 * 处理页面访问结束时的清理
 	 */
 	private registerVisitEndHook(): void {
-		window.swup!.hooks.on("visit:end", (() => {
-			setTimeout(() => {
-				// 隐藏高度扩展元素
-				this.extendPageHeight(true);
-
-				// 显示 TOC
-				this.showTOC();
-				document.documentElement.classList.remove("is-page-transitioning");
-			}, ANIMATION_CONFIG.heightExtendDelay);
-		}) as (...args: unknown[]) => void);
+		const finish = () => {
+			this.extendPageHeight(true);
+			this.showTOC();
+		};
+		window.swup!.hooks.on("visit:end", finish);
+		window.swup!.hooks.on("visit:abort", finish);
 	}
 
 	// ==================== 私有辅助方法 ====================
@@ -317,13 +293,6 @@ export class SwupHooksManager {
 	}
 
 	/**
-	 * 处理 body class
-	 */
-	private handleBodyClass(_isHomePage: boolean): void {
-		// body class 统一由 CSS 处理，无需区分首页/非首页
-	}
-
-	/**
 	 * 处理 Banner 文字可见性
 	 */
 	private handleBannerTextVisibility(isHomePage: boolean): void {
@@ -362,43 +331,6 @@ export class SwupHooksManager {
 		}
 	}
 
-	/**
-	 * 处理移动端 Banner 可见性
-	 */
-	private handleMobileBannerVisibility(isHomePage: boolean): void {
-		const mode = this.getCurrentWallpaperMode();
-		if (mode !== "banner" && mode !== "fullscreen") {
-			return;
-		}
-
-		const bannerWrapper = this.getCachedElement(
-			SWUP_SELECTORS.bannerWrapper,
-		);
-		const mainContentWrapper = this.getCachedElement(
-			".absolute.w-full.z-30",
-		);
-
-		if (bannerWrapper && mainContentWrapper) {
-			if (isHomePage) {
-				// 首页：延迟移除隐藏类
-				setTimeout(() => {
-					bannerWrapper.classList.remove("mobile-hide-banner");
-				}, ANIMATION_CONFIG.mobileBannerDelay);
-				setTimeout(() => {
-					mainContentWrapper.classList.remove(
-						"mobile-main-no-banner",
-					);
-				}, ANIMATION_CONFIG.mobileContentDelay);
-			} else {
-				// 非首页：分阶段隐藏
-				bannerWrapper.classList.add("mobile-hide-banner");
-				setTimeout(() => {
-					mainContentWrapper.classList.add("mobile-main-no-banner");
-				}, ANIMATION_CONFIG.mobileBannerDelay);
-			}
-		}
-	}
-
 	private getCurrentWallpaperMode():
 		| "banner"
 		| "fullscreen"
@@ -423,7 +355,7 @@ export class SwupHooksManager {
 	private syncMainContentPosition(isHomePage: boolean): void {
 		const mode = this.getCurrentWallpaperMode();
 		const mainContentWrapper = this.getCachedElement(
-			".absolute.w-full.z-30.pointer-events-none",
+			"#main-panel",
 		) as HTMLElement | null;
 		const bannerWrapper = this.getCachedElement(
 			SWUP_SELECTORS.bannerWrapper,
@@ -555,17 +487,12 @@ export class SwupHooksManager {
 			wordsEl.textContent = words ? `${words} 字` : "";
 			metaEl.classList.remove("hidden");
 			metaEl.classList.remove("anim-in");
-
-			overlay.style.opacity = "1";
-			overlay.style.transform = "";
-			overlay.style.filter = "";
-
 		} else {
 			metaEl.classList.add("hidden");
-			overlay.style.opacity = "1";
-			overlay.style.transform = "";
-			overlay.style.filter = "";
 		}
+		overlay.style.opacity = "1";
+		overlay.style.transform = "";
+		overlay.style.filter = "";
 		requestAnimationFrame(() => {
 			if (titleEl.textContent !== title) return;
 			titleEl.classList.add("anim-in");

@@ -52,7 +52,6 @@ function switchWallpaperMode(newMode: WALLPAPER_MODE) {
 }
 
 async function togglePanel() {
-	await panelManager.closeAllPanelsExcept("wallpaper-mode-panel");
 	await panelManager.togglePanel("wallpaper-mode-panel");
 }
 </script>
@@ -63,6 +62,8 @@ async function togglePanel() {
 		role="menuitem"
 		class="relative btn-plain scale-animation rounded-lg h-11 w-11 active:scale-90 theme-switch-btn"
 		id="wallpaper-mode-switch"
+		aria-controls="wallpaper-mode-panel"
+		aria-expanded="false"
 		onclick={togglePanel}
 	>
 		<Icon icon={currentIcon} class="text-[1.25rem]"></Icon>
@@ -70,6 +71,7 @@ async function togglePanel() {
 
 	<div
 		id="wallpaper-mode-panel"
+		inert
 		class="absolute transition float-panel-closed top-11 -right-2 pt-5"
 	>
 		<div class="card-base float-panel p-2">

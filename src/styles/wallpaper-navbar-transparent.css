@@ -98,9 +98,7 @@ body.wallpaper-transparent #navbar[data-transparent-mode="semifull"].scrolled {
   box-shadow: var(--nav-shadow);
   border-radius: var(--nav-radius);
 
-  /* 性能优化 */
-  will-change: background, backdrop-filter, box-shadow;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 180ms ease-out, box-shadow 180ms ease-out;
 }
 
 /* 子组件样式 (Sub-Components)

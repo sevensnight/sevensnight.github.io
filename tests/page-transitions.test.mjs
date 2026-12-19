@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { proseClassSelector } from "../postcss.config.mjs";
+import { updateFormulaOverflow } from "../src/scripts/formula-layout.ts";
+import {
+	cancelThemeTransition,
+	transitionTheme,
+} from "../src/scripts/theme-optimizer.ts";
+import { panelManager } from "../src/utils/panel-manager.ts";
+
+test("normalize only the typography plugin's class word selector", () => {
+	for (const quote of ['"', "'", ""]) {
+		const token = `[class~=${quote}not-prose${quote}]`;
+		const rule = {
+			selector: `.prose :where(p):not(:where(${token},${token} *))`,
+		};
+		proseClassSelector.Rule(rule);
+		assert.equal(
+			rule.selector,
+			".prose :where(p):not(:where(.not-prose,.not-prose *))",
+		);
+	}
+	for (const selector of [
+		'[class="not-prose"]',
+		'[class~="custom-not-prose"]',
+		".not-prose",
+		"[data-tag=not-prose]",
+	]) {
+		const rule = { selector };
+		proseClassSelector.Rule(rule);
+		assert.equal(rule.selector, selector);
+	}
+});
+
+test("measure each display once before adding any horizontal-scroll hints", () => {
+	const order = [];
+	function display(name, width) {
+		return {
+			closest() {
+				return this;
+			},
+			get scrollWidth() {
+				order.push(name);
+				return width;
+			},
+			clientWidth: 300,
+			classList: { toggle: (key, value) => order.push([name, key, value]) },
+		};
+	}
+	const wide = display("wide", 316);
+	const normal = display("normal", 304);
+	updateFormulaOverflow([wide, { closest: () => wide }, normal]);
+	assert.deepEqual(order, [
+		"wide",
+		"normal",
+		["wide", "formula-scroll", true],
+		["normal", "formula-scroll", false],
+	]);
+});
+
+test("rapid panel changes keep one interactive panel with consistent ARIA state", async (t) => {
+	function panel() {
+		const classes = new Set(["float-panel-closed"]);
+		return {
+			inert: true,
+			expanded: "false",
+			classList: {
+				contains: (name) => classes.has(name),
+				toggle: (name, value) =>
+					value ? classes.add(name) : classes.delete(name),
+			},
+			setAttribute(key, value) {
+				assert.equal(key, "aria-expanded");
+				this.expanded = value;
+			},
+		};
+	}
+	const toc = panel();
+	const wallpaper = panel();
+	const panels = { "mobile-toc-panel": toc, "wallpaper-mode-panel": wallpaper };
+	globalThis.document = {
+		getElementById: (id) => panels[id],
+		querySelector: (selector) => panels[selector.split('"')[1]],
+	};
+	t.after(() => {
+		delete globalThis.document;
+	});
+	const state = (item) => [
+		item.inert,
+		item.expanded,
+		item.classList.contains("float-panel-closed"),
+	];
+	const open = [false, "true", false];
+	const closed = [true, "false", true];
+	await Promise.all(
+		Array.from({ length: 3 }, () =>
+			panelManager.togglePanel("mobile-toc-panel"),
+		),
+	);
+	assert.deepEqual(state(toc), open);
+	await panelManager.togglePanel("wallpaper-mode-panel");
+	assert.deepEqual(state(toc), closed);
+	assert.deepEqual(state(wallpaper), open);
+	await panelManager.closeAllPanelsExcept();
+	assert.deepEqual(state(wallpaper), closed);
+});
+
+function mockBrowser(t, reduced = false) {
+	const classes = new Set();
+	const transitions = [];
+	const frames = new Map();
+	let id = 0;
+	globalThis.requestAnimationFrame = (run) => {
+		frames.set(++id, run);
+		return id;
+	};
+	globalThis.cancelAnimationFrame = (frame) => frames.delete(frame);
+	globalThis.window = { matchMedia: () => ({ matches: reduced }) };
+	globalThis.document = {
+		documentElement: {
+			classList: {
+				add(...names) {
+					for (const name of names) classes.add(name);
+				},
+				remove(...names) {
+					for (const name of names) classes.delete(name);
+				},
+			},
+		},
+		startViewTransition(update) {
+			const ready = Promise.withResolvers();
+			const finished = Promise.withResolvers();
+			const transition = {
+				update,
+				ready: ready.promise,
+				finished: finished.promise,
+				skipTransition: () => ready.reject(new Error("Interrupted")),
+				finish() {
+					ready.resolve();
+					finished.resolve();
+				},
+			};
+			transitions.push(transition);
+			return transition;
+		},
+	};
+	t.after(() => {
+		cancelThemeTransition();
+		for (const name of [
+			"window",
+			"document",
+			"requestAnimationFrame",
+			"cancelAnimationFrame",
+		])
+			delete globalThis[name];
+	});
+	return { classes, transitions, frames };
+}
+
+test("a delayed snapshot cannot override a later theme or end its animation", async (t) => {
+	const { classes, transitions } = mockBrowser(t);
+	const updates = [];
+	transitionTheme(() => updates.push("old"));
+	transitionTheme(() => updates.push("latest"));
+	const [old, current] = transitions;
+	old.update();
+	old.finish();
+	await old.finished;
+	assert.ok(classes.has("use-view-transition"));
+	current.update();
+	current.finish();
+	await current.finished;
+	assert.deepEqual(updates, ["latest"]);
+	assert.equal(classes.size, 0);
+});
+
+test("switching back before the snapshot cancels the pending update", async (t) => {
+	const { transitions, classes } = mockBrowser(t);
+	transitionTheme(() => assert.fail("stale update"));
+	cancelThemeTransition();
+	transitions[0].update();
+	transitions[0].finish();
+	await transitions[0].finished;
+	assert.equal(classes.size, 0);
+});
+
+for (const mode of ["reduced motion", "unsupported", "unavailable"]) {
+	test(`switches synchronously with ${mode} and releases temporary classes`, (t) => {
+		const { transitions, classes, frames } = mockBrowser(
+			t,
+			mode === "reduced motion",
+		);
+		if (mode === "unsupported") delete document.startViewTransition;
+		if (mode === "unavailable")
+			document.startViewTransition = () => {
+				throw new Error("unavailable");
+			};
+		let changes = 0;
+		transitionTheme(() => changes++);
+		assert.equal(changes, 1);
+		assert.equal(transitions.length, 0);
+		assert.ok(!classes.has("use-view-transition"));
+		for (const run of frames.values()) run();
+		assert.equal(classes.size, 0);
+	});
+}

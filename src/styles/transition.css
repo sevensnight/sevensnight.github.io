@@ -1,51 +1,29 @@
 @import "./_transition-vars.css";
 
-/* 主要内容区域的过渡动画 - 纯垂直效果 */
-.transition-main {
-  transition:
-    opacity var(--transition-duration) var(--transition-easing),
-    transform var(--transition-duration) var(--transition-easing);
-}
-
-/* 离开动画 */
-.transition-leaving {
-  transition:
-    transform var(--transition-duration) var(--transition-easing-out),
-    opacity var(--transition-duration) var(--transition-easing-out);
-}
-
-html.is-changing .transition-main {
-  transition:
-    opacity var(--transition-duration) var(--transition-easing),
-    transform var(--transition-duration) var(--transition-easing);
-}
-
-html.is-leaving .transition-main {
-  transition:
-    opacity var(--transition-duration) var(--transition-easing-out),
-    transform var(--transition-duration) var(--transition-easing-out);
-}
-
-/* 进入动画 - 纯垂直 */
-html.is-animating .transition-main {
-  opacity: 0;
-  transform: translateY(var(--transition-translate));
-}
-
-/* 离开动画 - 向上滑出 */
-html.is-animating.is-leaving .transition-leaving {
-  transform: translateY(calc(var(--transition-translate) * -1));
-  opacity: 0;
-}
-
-/* Swup fade 动画 */
+/* Swup toggles .is-animating during both phases. Keep one transform on
+   the main panel and let its contents move with it. */
 html.is-changing .transition-swup-fade {
-  transition: all var(--transition-duration) ease-out;
+  will-change: transform, opacity;
+  transition:
+    opacity var(--transition-duration) var(--transition-easing),
+    transform var(--transition-duration) var(--transition-easing);
 }
 
 html.is-animating .transition-swup-fade {
   opacity: 0;
   transform: translateY(var(--transition-translate));
+}
+
+html.is-animating.is-leaving .transition-swup-fade {
+  transform: translateY(calc(-1 * var(--transition-translate)));
+  transition-duration: min(110ms, var(--transition-duration));
+  transition-timing-function: var(--transition-easing-out);
+}
+
+/* The Swup entrance already animates the incoming article. */
+#swup-container[data-navigated] #content-wrapper,
+#swup-container[data-navigated] #post-container .onload-animation {
+  animation: none;
 }
 
 /* 淡入动画 */
@@ -143,10 +121,6 @@ html.is-animating .transition-swup-fade {
   transform: translateX(0);
 }
 
-html.is-changing :is(.transition-main, .transition-leaving) {
-  will-change: transform, opacity;
-}
-
 /* GPU 加速优化 - 用于 wave 等重型动画 */
 .gpu-accelerated {
   transform: translateZ(0);
@@ -155,32 +129,45 @@ html.is-changing :is(.transition-main, .transition-leaving) {
   isolation: isolate;
 }
 
-/* View Transitions API - 主题切换动画 */
+/* Only the old snapshot fades. The new view stays opaque underneath so
+   that the midpoint never flashes the browser's canvas color. */
+::view-transition-group(root) {
+  animation-duration: 200ms;
+}
+
 ::view-transition-old(root) {
-  animation: theme-fade-out 0.25s ease-out forwards;
+  animation: theme-fade-out 200ms ease-out both;
+  mix-blend-mode: normal;
   z-index: 2;
 }
 
 ::view-transition-new(root) {
-  animation: theme-fade-in 0.25s ease-in forwards;
+  animation: none;
+  mix-blend-mode: normal;
   z-index: 1;
 }
 
 @keyframes theme-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
+  to { opacity: 0; }
 }
 
-@keyframes theme-fade-in {
-  from {
+/* Keep interactive hover effects, but don't run thousands of independent
+   color transitions under a full-viewport snapshot. */
+.is-theme-transitioning :is(
+  a, button, input, .card-base, .card-base-transparent, .float-panel,
+  .floating-toc-item, .meta-icon, .tag, .widget, .btn-regular, .btn-plain,
+  .transition, .transition-all, .transition-colors, #navbar > div,
+  .copy-btn-icon, .copy-btn-icon svg, .admonition
+) {
+  transition: none !important;
+}
+
+/* Without native snapshots, honor the configured code mask for the repaint.
+   Opacity leaves the height and the reader's scroll position intact. */
+@media (prefers-reduced-motion: no-preference) {
+  .is-theme-transitioning:not(.use-view-transition)
+    #config-carrier[data-hide-code-blocks-during-transition="true"] ~ #main-panel .expressive-code {
     opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -194,7 +181,7 @@ html.is-changing :is(.transition-main, .transition-leaving) {
 /* 减少动画的用户偏好设置 */
 @media (prefers-reduced-motion: reduce) {
   .transition-main,
-  .transition-leaving,
+  .transition-swup-fade,
   .onload-animation,
   .transition-slide-in,
   .card-animation,

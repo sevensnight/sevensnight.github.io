@@ -55,10 +55,10 @@ export interface TransitionConfig {
 
 // 过渡动画默认配置 - 灵感来自 Firefly 主题的快速流畅体验
 export const TRANSITION_CONFIG: TransitionConfig = {
-	duration: 120,
-	easing: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-	easingOut: "cubic-bezier(0.55, 0.055, 0.675, 0.19)",
-	translateDistance: "1.5rem",
+	duration: 180,
+	easing: "cubic-bezier(0.22, 0.8, 0.32, 1)",
+	easingOut: "cubic-bezier(0.4, 0, 1, 1)",
+	translateDistance: "0.5rem",
 	staggerDelay: 35,
 } as const;
 
@@ -68,20 +68,13 @@ export const ANIMATION_CONFIG = {
 	pageEnterDuration: TRANSITION_CONFIG.duration,
 
 	// 页面离开动画时长 (ms)
-	pageLeaveDuration: 150,
-
-	// 页面高度扩展延迟 (ms)
-	heightExtendDelay: 150,
+	pageLeaveDuration: 110,
 
 	// TOC 就绪延迟 (ms)
 	tocReadyDelay: 80,
 
 	// 评论系统初始化延迟 (ms)
 	commentInitDelay: 250,
-
-	// 移动端 banner 动画延迟 (ms)
-	mobileBannerDelay: 80,
-	mobileContentDelay: 120,
 } as const;
 
 // 主题配置

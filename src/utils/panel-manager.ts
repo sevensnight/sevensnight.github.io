@@ -12,140 +12,40 @@ type PanelId =
 
 class PanelManager {
 	private activePanels = new Set<PanelId>();
-	private panelStack: PanelId[] = [];
-	private readonly duration = 100;
-
-	/**
-	 * 应用动画打开浮窗
-	 */
-	private animateIn(panel: HTMLElement): Promise<void> {
-		return new Promise((resolve) => {
-			// 检查是否正在主题切换，如果是则跳过动画
-			const isThemeTransitioning = document.documentElement.classList.contains(
-				"is-theme-transitioning",
-			);
-
-			if (isThemeTransitioning || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-				// 主题切换期间，直接显示面板，不设置pointer-events: none
-				panel.classList.remove("float-panel-closed");
-				panel.style.opacity = "1";
-				panel.style.transform = "scale(1) translateY(0)";
-				resolve();
-				return;
-			}
-
-			panel.classList.remove("float-panel-closed");
-			panel.style.opacity = "0";
-			panel.style.transform = "scale(0.95) translateY(-10px)";
-			panel.style.pointerEvents = "none";
-
-			requestAnimationFrame(() => {
-				panel.style.transition = `all ${this.duration}ms ease-out`;
-
-				requestAnimationFrame(() => {
-					panel.style.opacity = "1";
-					panel.style.transform = "scale(1) translateY(0)";
-					panel.style.pointerEvents = "auto";
-
-					setTimeout(() => {
-						panel.style.transition = "";
-						resolve();
-					}, this.duration);
-				});
-			});
-		});
+	// CSS owns the transition. Commit the requested state synchronously so
+	// another click can reverse it without a stale timer closing the panel.
+	private setOpen(panelId: PanelId, panel: HTMLElement, open: boolean) {
+		panel.classList.toggle("float-panel-closed", !open);
+		panel.inert = !open;
+		document
+			.querySelector(`[aria-controls="${panelId}"]`)
+			?.setAttribute("aria-expanded", String(open));
+		if (open) this.activePanels.add(panelId);
+		else this.activePanels.delete(panelId);
 	}
 
-	/**
-	 * 应用动画关闭浮窗
-	 */
-	private animateOut(panel: HTMLElement): Promise<void> {
-		return new Promise((resolve) => {
-			// 检查是否正在主题切换
-			const isThemeTransitioning = document.documentElement.classList.contains(
-				"is-theme-transitioning",
-			);
-
-			if (isThemeTransitioning || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-				// 主题切换期间，直接关闭面板，不设置pointer-events: none
-				panel.classList.add("float-panel-closed");
-				panel.style.opacity = "";
-				panel.style.transform = "";
-				resolve();
-				return;
-			}
-
-			panel.style.transition = `all ${this.duration}ms ease-out`;
-			panel.style.pointerEvents = "none";
-			panel.style.opacity = "0";
-			panel.style.transform = "scale(0.95) translateY(-10px)";
-
-			setTimeout(() => {
-				panel.classList.add("float-panel-closed");
-				panel.style.transition = "";
-				panel.style.opacity = "";
-				panel.style.transform = "";
-				panel.style.pointerEvents = "";
-				resolve();
-			}, this.duration);
-		});
-	}
-
-	/**
-	 * 切换指定浮窗的开关状态
-	 * @param panelId 浮窗ID
-	 * @param forceState 强制设置状态 (可选)
-	 * @returns 浮窗最终状态 (true: 打开, false: 关闭)
-	 */
 	async togglePanel(panelId: PanelId, forceState?: boolean): Promise<boolean> {
 		const panel = document.getElementById(panelId);
-		if (!panel) {
-			console.warn(`Panel ${panelId} not found`);
-			return false;
-		}
-
-		const isClosed = panel.classList.contains("float-panel-closed");
-		const shouldOpen = forceState !== undefined ? forceState : isClosed;
-
-		if (shouldOpen) {
-			await this.closeAllPanelsExcept(panelId);
-			panel.inert = false;
-			document.querySelector(`[aria-controls="${panelId}"]`)?.setAttribute("aria-expanded", "true");
-			await this.animateIn(panel);
-			this.activePanels.add(panelId);
-			this.panelStack = this.panelStack.filter((id) => id !== panelId);
-			this.panelStack.push(panelId);
-			return true;
-		}
-		await this.closePanel(panelId);
-		return false;
+		if (!panel) return false;
+		const open = forceState ?? panel.classList.contains("float-panel-closed");
+		const closing = open ? this.closeAllPanelsExcept(panelId) : undefined;
+		this.setOpen(panelId, panel, open);
+		await closing;
+		return open;
 	}
 
-	/**
-	 * 关闭指定浮窗
-	 * @param panelId 浮窗ID
-	 */
 	async closePanel(panelId: PanelId): Promise<void> {
 		const panel = document.getElementById(panelId);
 		if (panel && !panel.classList.contains("float-panel-closed")) {
-			panel.inert = true;
-			document.querySelector(`[aria-controls="${panelId}"]`)?.setAttribute("aria-expanded", "false");
-			await this.animateOut(panel);
+			this.setOpen(panelId, panel, false);
+		} else {
 			this.activePanels.delete(panelId);
-			this.panelStack = this.panelStack.filter((id) => id !== panelId);
 		}
 	}
 
-	/**
-	 * 关闭指定浮窗外的所有浮窗
-	 * @param exceptPanelId 要保持打开的浮窗ID
-	 */
 	async closeAllPanelsExcept(exceptPanelId?: PanelId): Promise<void> {
-		const closingPromises = Array.from(this.activePanels)
-			.filter((panelId) => panelId !== exceptPanelId)
-			.map((panelId) => this.closePanel(panelId));
-
-		await Promise.all(closingPromises);
+		const others = [...this.activePanels].filter((id) => id !== exceptPanelId);
+		await Promise.all(others.map((id) => this.closePanel(id)));
 	}
 }
 

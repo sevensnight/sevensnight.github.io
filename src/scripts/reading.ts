@@ -1,6 +1,7 @@
 import "./code-collapse.js";
 import { showArticleDialog } from "./article-dialog";
-import { alignLinkedHeading } from "./section-link";
+import { updateFormulaOverflow } from "./formula-layout";
+import { alignLinkedHeading, hashTarget } from "./section-link";
 import {
 	measurePosition,
 	readPosition,
@@ -10,6 +11,87 @@ import {
 const root = document.documentElement;
 const prefKey = "blog:reading-settings";
 let dispose: (() => void) | undefined;
+
+// During a Swup visit the new DOM is inserted before the entrance starts.
+// Let the browser lay out the viewport first, then finish a few headings
+// per frame instead of forcing every KaTeX and code node into one frame.
+function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSignal) {
+	if (!post.hasAttribute("data-long-article")) return;
+	// Only cache static lists. Display formulas get a horizontal-scroll
+	// hint after layout, which changes their height on narrow screens.
+	for (const list of post.querySelectorAll<HTMLElement>(".markdown-section > :is(ul,ol)")) {
+		if (list.querySelector(".katex") && !list.querySelector(".katex-display, img, video, details, pre")) {
+			list.dataset.inlineMathList = "";
+		}
+	}
+	const sections = [...post.querySelectorAll<HTMLElement>(".markdown-section")];
+	let index = 0;
+	let frame = 0;
+	let revision = 0;
+	let width = window.innerWidth;
+	const afterLayout = (run: () => void) => {
+		frame = requestAnimationFrame(() => { frame = requestAnimationFrame(run); });
+	};
+	const measureBlocks = () => {
+		if (!post.hasAttribute("data-sections-ready") || signal.aborted) return;
+		const current = ++revision;
+		cancelAnimationFrame(frame);
+		delete post.dataset.blocksMeasured;
+		// Wait for the fonts requested by this layout. Later glyphs for a song
+		// title or a menu must not invalidate every off-screen article block.
+		afterLayout(async () => {
+			await document.fonts.ready;
+			if (signal.aborted || current !== revision) return;
+			// A narrow formula's scroll hint needs to be part of its saved
+			// height even if the optional formula viewer is still loading.
+			updateFormulaOverflow(post.querySelectorAll(".katex-display"));
+			afterLayout(() => { post.dataset.blocksMeasured = ""; });
+		});
+	};
+	const finish = () => {
+		if (post.hasAttribute("data-sections-ready")) return;
+		cancelAnimationFrame(frame);
+		post.dataset.sectionsReady = "";
+		for (let i = 0; i < index; i++) delete sections[i].dataset.rendered;
+		measureBlocks();
+	};
+	const reveal = () => {
+		if (post.hasAttribute("data-sections-ready")) return;
+		if (index >= sections.length) return finish();
+		const end = Math.min(index + 2, sections.length);
+		while (index < end) sections[index++].dataset.rendered = "";
+		frame = requestAnimationFrame(reveal);
+	};
+	signal.addEventListener("abort", () => cancelAnimationFrame(frame), { once: true });
+	window.addEventListener("resize", () => {
+		// Mobile browser chrome can change the height on every scroll.
+		if (window.innerWidth === width) return;
+		width = window.innerWidth;
+		measureBlocks();
+	}, { signal });
+	// On the first navigation the lazy reader module can arrive after
+	// visit:end. A direct load has no incoming Swup animation to protect.
+	if (!post.closest("[data-navigated]") || location.hash || window.scrollY > innerHeight) {
+		finish();
+		return measureBlocks;
+	}
+	const start = () => {
+		if (!post.hasAttribute("data-sections-ready")) frame = requestAnimationFrame(reveal);
+	};
+	if (navigating) document.addEventListener("swup:visit:end", start, { signal, once: true });
+	else start();
+	document.addEventListener("swup:visit:abort", finish, { signal, once: true });
+	window.addEventListener("beforeprint", finish, { signal, once: true });
+	document.addEventListener("click", (event) => {
+		if (post.hasAttribute("data-sections-ready") || !(event.target instanceof Element)) return;
+		if (!event.target.closest('a[href*="#"], button[data-reader], #mobile-toc-panel .toc-item')) return;
+		finish();
+		// A click can beat the ResizeObserver for a newly revealed formula.
+		// Include the scroll hints before the link measures its destination.
+		updateFormulaOverflow(post.querySelectorAll(".katex-display"));
+	}, { signal, capture: true });
+	return measureBlocks;
+}
 
 function mountReader(post: HTMLElement) {
 	const grid = post.closest<HTMLElement>("#main-grid");
@@ -35,6 +117,22 @@ function mountReader(post: HTMLElement) {
 	let timer = 0;
 	let lastY = window.scrollY;
 	root.dataset.reader = "";
+	// When following a heading, dismiss the suggestion before the browser
+	// computes its scroll destination. Hiding it on the first scroll frame
+	// would move that heading underneath the navigation bar.
+	if (prior) {
+		document.addEventListener("click", (event) => {
+			if (!prior || !(event.target instanceof Element) || event.defaultPrevented ||
+				event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+			const anchor = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+			const target = anchor && hashTarget(anchor.hash);
+			if (!event.target.closest("#mobile-toc-panel .toc-item") &&
+				!(target && body?.contains(target))) return;
+			prior = null;
+			prompt.hidden = true;
+		}, { signal, capture: true });
+	}
+	const measureBlocks = prepareSections(post, paused, signal);
 
 	function apply(save = true) {
 		for (const field of inputs) {
@@ -174,6 +272,7 @@ function mountReader(post: HTMLElement) {
 				? measurePosition(body, headings)
 				: null;
 		change();
+		measureBlocks?.();
 		if (body && position) restorePosition(body, headings, position);
 		update();
 	}

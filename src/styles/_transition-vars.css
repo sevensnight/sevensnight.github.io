@@ -4,10 +4,10 @@
  */
 
 :root {
-  --transition-duration: 120ms;
-  --transition-easing: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  --transition-easing-out: cubic-bezier(0.55, 0.055, 0.675, 0.19);
-  --transition-translate: 1.5rem;
+  --transition-duration: 180ms;
+  --transition-easing: cubic-bezier(0.22, 0.8, 0.32, 1);
+  --transition-easing-out: cubic-bezier(0.4, 0, 1, 1);
+  --transition-translate: 0.5rem;
   --transition-stagger: 35ms;
 }
 
@@ -15,13 +15,12 @@
   :root {
     --transition-duration: 0.01ms;
     --transition-stagger: 0ms;
-    --transition-translate: 0;
+    --transition-translate: 0rem;
   }
 }
 
-@media (width < 768px) {
+@media (width < 768px) and (prefers-reduced-motion: no-preference) {
   :root {
-    --transition-translate: 0.5rem;
     --transition-duration: 150ms;
   }
 }

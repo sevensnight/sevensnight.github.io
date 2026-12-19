@@ -58,6 +58,10 @@ const { song, isCurrent, isPlaying, onclick }: Props = $props();
 <style>
 	.track-list-item {
 		display: flex;
+		flex: none;
+		/* Reserve the taller of the cover or two single-line labels. */
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto max(2rem, 1.125rem + 15px);
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0.5rem;

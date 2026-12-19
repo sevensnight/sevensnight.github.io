@@ -171,7 +171,7 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 		<div class="relative max-w-(--layout-page-width) mx-auto pointer-events-auto">
 			<div
 				id="main-grid"
-				class={`transition duration-700 w-full left-0 right-0 grid ${gridCols} grid-rows-none md:grid-rows-[auto] mx-auto gap-4 px-2 md:px-4 ${!mobileShowSidebar || !hasMobileDrawerComponents ? "mobile-no-sidebar" : ""} ${hasRightSidebarComponents ? "mobile-both-sidebar" : ""}`}
+				class={`transition-transform duration-300 w-full left-0 right-0 grid ${gridCols} grid-rows-none md:grid-rows-[auto] mx-auto gap-4 px-2 md:px-4 ${!mobileShowSidebar || !hasMobileDrawerComponents ? "mobile-no-sidebar" : ""} ${hasRightSidebarComponents ? "mobile-both-sidebar" : ""}`}
 				data-layout-mode={defaultPostListLayout}
 				data-layout-variant={layoutVariant}
 			>
@@ -244,7 +244,7 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 				>
 					<div
 						id="content-wrapper"
-						class="onload-animation transition-leaving"
+						class="onload-animation"
 					>
 						<div
 							id="page-overlay-data"

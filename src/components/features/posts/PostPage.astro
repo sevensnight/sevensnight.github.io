@@ -17,7 +17,7 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 
 <div
 	id="post-list-container"
-	class={`transition-all duration-500 ease-in-out rounded-(--radius-large) bg-(--card-bg) md:bg-transparent mb-4 ${initialLayoutClass}`}
+	class={`rounded-(--radius-large) bg-(--card-bg) md:bg-transparent mb-4 ${initialLayoutClass}`}
 	data-default-layout={defaultLayout}
 	data-both-sidebars={hasRightSidebars}
 >
@@ -26,7 +26,7 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 			<PostCard
 				entry={entry}
 				class:list="onload-animation"
-				style={`--i: ${index}; --interval: 50ms;`}
+				style={`--i: ${index};`}
 			/>
 		))
 	}
@@ -193,7 +193,7 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 
 	#post-list-container {
 		min-height: 200px;
-		transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+		transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
 	#post-list-container.list-mode {
@@ -207,12 +207,9 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 	#post-list-container > :global(*) {
 		content-visibility: auto;
 		contain-intrinsic-size: 200px;
-		transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-		opacity: 0;
-		animation: fadeInSlide 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-		animation-delay: calc(
-			var(--content-delay) + var(--i) * var(--interval)
-		);
+		transition: transform 180ms ease-out;
+		animation: fadeInSlide 220ms ease-out backwards;
+		animation-delay: calc(var(--content-delay) + min(var(--i) * 32ms, 128ms));
 	}
 
 	#post-list-container.grid-mode > :global(*) {
@@ -224,7 +221,7 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 	}
 
 	#post-list-container.layout-switching > :global(*) {
-		animation-delay: calc(var(--i) * 50ms);
+		animation-delay: min(calc(var(--i) * 24ms), 96ms);
 	}
 
 	#post-list-container.layout-switching > :global(*) {
