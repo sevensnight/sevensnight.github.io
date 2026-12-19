@@ -205,6 +205,7 @@ onMount(() => {
 				{/if}
 				<button
 					onclick={() => scrollToHeading(item.id)}
+					data-heading-id={item.id}
 					class="toc-item level-{item.level}"
 					class:active={activeId === item.id}
 					aria-current={activeId === item.id ? "location" : undefined}

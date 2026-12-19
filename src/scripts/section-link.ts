@@ -7,34 +7,56 @@ export function hashTarget(hash = location.hash): HTMLElement | null {
 	}
 }
 
-// Native fragment navigation can happen before fonts, line wrapping and
-// collapsed previews settle. Only correct the initial jump, never user input.
-export function alignLinkedHeading(body: HTMLElement, signal: AbortSignal) {
-	const heading = hashTarget();
-	if (!heading?.matches("h1,h2,h3,h4,h5,h6") || !body.contains(heading)) return;
+// A jump started before web fonts arrive uses the fallback font's line
+// breaks. Let the browser finish scrolling before checking the destination.
+export function alignLinkedHeading(
+	body: HTMLElement,
+	signal: AbortSignal,
+	clicked?: HTMLElement,
+) {
+	const heading = clicked ?? hashTarget();
+	if (signal.aborted || !heading?.matches("h1,h2,h3,h4,h5,h6") || !body.contains(heading)) return;
 	const activity = new AbortController();
-	const cancel = () => activity.abort();
+	let frame = 0;
+	const cancel = () => {
+		activity.abort();
+		cancelAnimationFrame(frame);
+		signal.removeEventListener("abort", cancel);
+	};
 	signal.addEventListener("abort", cancel, { once: true });
-	for (const type of ["pointerdown", "wheel", "keydown", "touchstart"]) {
+	document.addEventListener("swup:visit:start", cancel, { signal: activity.signal });
+	for (const type of ["pointerdown", "wheel", "keydown", "touchstart", "popstate"]) {
 		window.addEventListener(type, cancel, {
 			signal: activity.signal,
 			passive: true,
 			capture: true,
 		});
 	}
-	requestAnimationFrame(async () => {
+	frame = requestAnimationFrame(async () => {
 		await document.fonts.ready;
-		requestAnimationFrame(() => {
-			signal.removeEventListener("abort", cancel);
-			if (activity.signal.aborted) return;
+		if (activity.signal.aborted) return;
+		let previous = window.scrollY;
+		let still = 0;
+		const settle = () => {
+			// Also works when reduced motion or an already-visible destination
+			// means no scrollend event is dispatched.
+			const y = window.scrollY;
+			still = previous === y ? still + 1 : 0;
+			previous = y;
+			if (clicked && still < 2) {
+				frame = requestAnimationFrame(settle);
+				return;
+			}
 			cancel();
-			if (!heading.isConnected || hashTarget() !== heading) return;
+			if (!heading.isConnected || (!clicked && hashTarget() !== heading)) return;
 			const top = heading.getBoundingClientRect().top;
 			if (top < 60 || top > 145) {
 				heading.scrollIntoView({ block: "start", behavior: "instant" });
 			}
-		});
+		};
+		frame = requestAnimationFrame(settle);
 	});
+	return cancel;
 }
 
 // Let Swup finish replacing the article. A same-page hash may instead be

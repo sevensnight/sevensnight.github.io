@@ -120,16 +120,23 @@ function mountReader(post: HTMLElement) {
 	// When following a heading, dismiss the suggestion before the browser
 	// computes its scroll destination. Hiding it on the first scroll frame
 	// would move that heading underneath the navigation bar.
-	if (prior) {
+	let cancelJump: (() => void) | undefined;
+	if (prior || post.hasAttribute("data-long-article")) {
 		document.addEventListener("click", (event) => {
-			if (!prior || !(event.target instanceof Element) || event.defaultPrevented ||
+			if (!body || !(event.target instanceof Element) || event.defaultPrevented ||
 				event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 			const anchor = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-			const target = anchor && hashTarget(anchor.hash);
-			if (!event.target.closest("#mobile-toc-panel .toc-item") &&
-				!(target && body?.contains(target))) return;
-			prior = null;
-			prompt.hidden = true;
+			const id = event.target.closest<HTMLElement>("#mobile-toc-panel [data-heading-id]")?.dataset.headingId;
+			const target = id ? document.getElementById(id) : anchor && hashTarget(anchor.hash);
+			if (!target || !body.contains(target)) return;
+			if (prior) {
+				prior = null;
+				prompt.hidden = true;
+			}
+			cancelJump?.();
+			if (post.hasAttribute("data-long-article") && !post.hasAttribute("data-blocks-measured")) {
+				cancelJump = alignLinkedHeading(body, signal, target);
+			}
 		}, { signal, capture: true });
 	}
 	const measureBlocks = prepareSections(post, paused, signal);
@@ -240,7 +247,7 @@ function mountReader(post: HTMLElement) {
 		headings = Array.from(
 			body.querySelectorAll<HTMLElement>(":is(h1,h2,h3,h4,h5,h6)[id]"),
 		);
-		if (location.hash) alignLinkedHeading(body, signal);
+		if (location.hash) cancelJump = alignLinkedHeading(body, signal);
 		if (body.querySelector(".katex")) {
 			const content = body;
 			void import("./formula-tools").then(({ mountFormulas }) =>

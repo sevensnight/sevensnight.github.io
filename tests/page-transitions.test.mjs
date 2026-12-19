@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { proseClassSelector } from "../postcss.config.mjs";
 import { updateFormulaOverflow } from "../src/scripts/formula-layout.ts";
+import { alignLinkedHeading } from "../src/scripts/section-link.ts";
 import {
 	cancelThemeTransition,
 	transitionTheme,
@@ -156,6 +157,72 @@ function mockBrowser(t, reduced = false) {
 	});
 	return { classes, transitions, frames };
 }
+
+function mockHeadingJump(t) {
+	const { frames } = mockBrowser(t);
+	const fonts = Promise.withResolvers();
+	globalThis.document = Object.assign(new EventTarget(), {
+		fonts: { ready: fonts.promise },
+	});
+	globalThis.window = Object.assign(new EventTarget(), { scrollY: 0 });
+	const corrections = [];
+	const target = {
+		isConnected: true,
+		matches: () => true,
+		getBoundingClientRect: () => ({ top: -32 }),
+		scrollIntoView: (options) => corrections.push(options),
+	};
+	const reader = new AbortController();
+	const start = () =>
+		alignLinkedHeading(
+			{ contains: (el) => el === target },
+			reader.signal,
+			target,
+		);
+	const tick = (y) => {
+		window.scrollY = y;
+		const [id, run] = frames.entries().next().value;
+		frames.delete(id);
+		return run();
+	};
+	return { start, tick, reader, frames, fonts, corrections };
+}
+
+test("a heading shifted by a delayed font is corrected once after smooth scrolling", async (t) => {
+	const { start, tick, frames, fonts, corrections } = mockHeadingJump(t);
+	start();
+	const pending = tick(0);
+	assert.equal(frames.size, 0);
+	fonts.resolve();
+	await pending;
+	for (const y of [100, 400, 400, 500, 500]) tick(y);
+	assert.equal(corrections.length, 0);
+	tick(500);
+	assert.deepEqual(corrections, [{ block: "start", behavior: "instant" }]);
+	assert.equal(frames.size, 0);
+});
+
+test("reader input or navigation cancels a pending heading correction", async (t) => {
+	const { start, tick, reader, frames, fonts, corrections } =
+		mockHeadingJump(t);
+	start();
+	const pending = tick(0);
+	window.dispatchEvent(new Event("wheel"));
+	fonts.resolve();
+	await pending;
+	assert.equal(frames.size, 0);
+	for (const event of ["touchstart", "keydown", "pointerdown", "popstate"]) {
+		start();
+		await tick(100);
+		window.dispatchEvent(new Event(event));
+		assert.equal(frames.size, 0);
+	}
+	start();
+	await tick(150);
+	reader.abort();
+	assert.equal(frames.size, 0);
+	assert.equal(corrections.length, 0);
+});
 
 test("a delayed snapshot cannot override a later theme or end its animation", async (t) => {
 	const { classes, transitions } = mockBrowser(t);
