@@ -21,7 +21,7 @@ import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 
 import { omitDuplicateBanners, publishedPages } from "./scripts/publication.mjs";
-import { prepareMusic } from "./scripts/prepare-music.mjs";
+import { verifyMusicSnapshot } from "./scripts/prepare-music.mjs";
 import { subsetCjk } from "./scripts/subset-cjk.mjs";
 import {
 	expressiveCodeConfig,
@@ -238,7 +238,7 @@ export default defineConfig({
 		{
 			name: "sevensnight-free-playlist",
 			hooks: {
-				"astro:build:done": ({ dir, logger }) => prepareMusic(musicPlayerConfig, dir, logger),
+				"astro:build:done": ({ dir, logger }) => verifyMusicSnapshot(musicPlayerConfig, dir, logger),
 			},
 		},
 		{

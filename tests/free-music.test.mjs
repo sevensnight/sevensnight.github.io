@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,16 +8,17 @@ import {
 	canPlayInFull,
 	collectFreeTracks,
 	prepareMusic,
+	verifyMusicSnapshot,
 } from "../scripts/prepare-music.mjs";
-import { isMusicCatalog } from "../src/utils/music-catalog.ts";
-import { musicPlayerConfig } from "../src/config/musicConfig.ts";
 import { getLyrics } from "../src/components/widgets/music-player/lyrics.ts";
+import { musicPlayerConfig } from "../src/config/musicConfig.ts";
+import { isMusicCatalog } from "../src/utils/music-catalog.ts";
 
 const song = (id, fee = 8) => ({
 	id,
 	fee,
 	st: 0,
-	name: "track-" + id,
+	name: `track-${id}`,
 	dt: 123456,
 	ar: [{ name: "A" }, { name: "B" }],
 	al: { picUrl: "http://p1.music.126.net/cover.jpg" },
@@ -115,11 +116,17 @@ test("按完整 ID 列表分批获取，按 ID 匹配乱序权限，保持原始
 	);
 });
 
-test("接口异常仅可沿用同一歌单的已筛选快照，切换歌单及本地播放不会混用", async (t) => {
+async function musicFixture(t) {
 	const folder = await mkdtemp(join(tmpdir(), "music-filter-"));
 	t.after(() => rm(folder, { recursive: true, force: true }));
-	const dir = pathToFileURL(folder + "/");
+	const dir = pathToFileURL(`${folder}/`);
 	const file = new URL("music/playlist.json", dir);
+	await mkdir(new URL("./", file));
+	return { dir, file };
+}
+
+test("接口异常仅可沿用同一歌单的已筛选快照，切换歌单及本地播放不会混用", async (t) => {
+	const { dir, file } = await musicFixture(t);
 	const warnings = [];
 	const log = {
 		info() {},
@@ -171,7 +178,41 @@ test("全部受限时产生空歌单，不恢复旧曲目", async () => {
 	assert.ok(isMusicCatalog(catalog, "42"));
 });
 
-test("离线备用歌单与站点配置相符，只有播放和展示需要的字段", async (t) => {
+test("构建原样保留本地筛选的歌单及顺序，不再按构建机所在地重新筛选", async (t) => {
+	const { dir, file } = await musicFixture(t);
+	const { catalog } = await collectFreeTracks(config.id, async (url) =>
+		url.pathname.includes("playlist")
+			? detail([3, 2, 1])
+			: {
+					songs: [song(1), song(2, 1), song(3)],
+					privileges: [rights(1), rights(2, 1), rights(3)],
+				},
+	);
+	const original = JSON.stringify(catalog, null, 2);
+	await writeFile(file, original);
+	const log = { info: t.mock.fn() };
+	await verifyMusicSnapshot(config, dir, log);
+	assert.equal(await readFile(file, "utf8"), original);
+	assert.match(log.info.mock.calls[0].arguments[0], /2 首/);
+});
+
+test("构建拒绝缺失、损坏或 ID 不匹配的清单，其他播放模式不依赖快照", async (t) => {
+	const { dir, file } = await musicFixture(t);
+	await verifyMusicSnapshot({ ...config, mode: "local" }, dir);
+	await verifyMusicSnapshot({ ...config, freeOnly: false }, dir);
+	await assert.rejects(verifyMusicSnapshot(config, dir), /update-music/);
+	for (const content of [
+		"{",
+		JSON.stringify({ version: 1, playlistId: "123", tracks: [] }),
+		JSON.stringify({ version: 1, playlistId: config.id, tracks: [song(1)] }),
+	]) {
+		await writeFile(file, content);
+		await assert.rejects(verifyMusicSnapshot(config, dir), /update-music/);
+		assert.equal(await readFile(file, "utf8"), content);
+	}
+});
+
+test("发布歌单与站点配置相符，只有播放和展示需要的字段", async (t) => {
 	const config = musicPlayerConfig;
 	if (
 		!config.enable ||

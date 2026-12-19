@@ -141,6 +141,39 @@ export async function collectFreeTracks(playlistId, request = requestJson) {
 	return { catalog, counts };
 }
 
+function usesFreePlaylist(config) {
+	return (
+		config.enable &&
+		config.freeOnly &&
+		config.mode === "meting" &&
+		config.server === "netease" &&
+		config.type === "playlist"
+	);
+}
+
+async function readCatalog(file, playlistId) {
+	const catalog = await readFile(file, "utf8")
+		.then(JSON.parse)
+		.catch(() => null);
+	return isMusicCatalog(catalog, playlistId) ? catalog : null;
+}
+
+// Streaming rights depend on the region. Builds only verify the copy that
+// Astro made from public/. Refresh it explicitly from the listener's region.
+export async function verifyMusicSnapshot(config, dir, logger = console) {
+	if (!usesFreePlaylist(config)) return;
+	const catalog = await readCatalog(
+		new URL("music/playlist.json", dir),
+		config.id,
+	);
+	if (!catalog) {
+		throw new Error(
+			"已筛选歌单缺失、格式无效或 ID 不匹配。请在本地运行 pnpm run update-music 并提交 public/music/playlist.json。",
+		);
+	}
+	logger.info(`已验证本地筛选的歌单，共 ${catalog.tracks.length} 首`);
+}
+
 // Never publish unfiltered metadata or replace an existing catalog mid-request.
 export async function prepareMusic(
 	config,
@@ -148,23 +181,14 @@ export async function prepareMusic(
 	logger = console,
 	request = requestJson,
 ) {
-	if (
-		!config.enable ||
-		!config.freeOnly ||
-		config.mode !== "meting" ||
-		config.server !== "netease" ||
-		config.type !== "playlist"
-	)
-		return;
+	if (!usesFreePlaylist(config)) return;
 	const file = new URL("music/playlist.json", dir);
 	let result;
 	try {
 		result = await collectFreeTracks(config.id, request);
 	} catch (error) {
-		const cached = await readFile(file, "utf8")
-			.then(JSON.parse)
-			.catch(() => null);
-		if (!isMusicCatalog(cached, config.id)) throw error;
+		const cached = await readCatalog(file, config.id);
+		if (!cached) throw error;
 		logger.warn(
 			`网易云权限刷新失败，沿用同一歌单上次筛选的 ${cached.tracks.length} 首（${error.message}）`,
 		);
