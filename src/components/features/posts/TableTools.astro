@@ -1,0 +1,33 @@
+---
+import { Icon } from "astro-icon/components";
+import tableStyles from "@/styles/table-tools.css?url";
+---
+
+<link rel="stylesheet" href={tableStyles} data-table-styles />
+<template data-table-tools>
+	<button type="button" class="table-expand btn-regular" aria-haspopup="dialog" title="放大表格" hidden>
+		<Icon name="material-symbols:open-in-full-rounded" is:inline />
+	</button>
+	<dialog class="article-dialog table-viewer" aria-label="表格预览" data-pagefind-ignore>
+		<header>
+			<strong>表格预览</strong>
+			<button type="button" class="btn-plain" data-columns aria-pressed="false" title="按列查看" aria-label="按列查看">
+				<Icon name="material-symbols:pivot-table-chart-rounded" is:inline />
+				<span>按列查看</span>
+			</button>
+			<button type="button" class="btn-plain" data-wrap aria-pressed="true" title="自动换行" aria-label="自动换行">
+				<Icon name="material-symbols:wrap-text-rounded" is:inline />
+				<span>自动换行</span>
+			</button>
+			<button type="button" class="btn-plain" data-copy title="复制原表为 Markdown" aria-label="复制原表为 Markdown">
+				<Icon name="material-symbols:content-copy-rounded" is:inline />
+				<span>复制 Markdown</span>
+			</button>
+			<button type="button" class="btn-regular" data-close aria-label="关闭表格预览" title="关闭">
+				<Icon name="material-symbols:close-rounded" is:inline />
+			</button>
+		</header>
+		<span class="sr-only" role="status"></span>
+		<div class="custom-md table-viewport" tabindex="0" role="region" aria-label="表格内容" data-wrap-lines></div>
+	</dialog>
+</template>

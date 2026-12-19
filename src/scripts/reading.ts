@@ -6,6 +6,7 @@ import {
 	measurePosition,
 	readPosition,
 	restorePosition,
+	takeResumeRequest,
 } from "./reading-position";
 
 const root = document.documentElement;
@@ -15,7 +16,7 @@ let dispose: (() => void) | undefined;
 // During a Swup visit the new DOM is inserted before the entrance starts.
 // Let the browser lay out the viewport first, then finish a few headings
 // per frame instead of forcing every KaTeX and code node into one frame.
-function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSignal) {
+function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSignal, resuming: boolean) {
 	if (!post.hasAttribute("data-long-article")) return;
 	// Only cache static lists. Display formulas get a horizontal-scroll
 	// hint after layout, which changes their height on narrow screens.
@@ -73,7 +74,7 @@ function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSi
 	}, { signal });
 	// A cold visit also needs time to paint and respond to input. Only lay
 	// out the entire article at once when restoring a destination inside it.
-	if (!sections.length || location.hash || window.scrollY > innerHeight) {
+	if (!sections.length || location.hash || resuming || window.scrollY > innerHeight) {
 		finish();
 		return measureBlocks;
 	}
@@ -103,6 +104,7 @@ function mountReader(post: HTMLElement) {
 	const prompt = post.querySelector<HTMLElement>(".reading-resume")!;
 	const path = post.dataset.articleUrl!;
 	const locked = post.hasAttribute("data-encrypted");
+	const remember = !locked && !post.hasAttribute("data-draft");
 	const controller = new AbortController();
 	const { signal } = controller;
 	const inputs = [...dialog.querySelectorAll("input")];
@@ -114,7 +116,10 @@ function mountReader(post: HTMLElement) {
 	// Swup can still be scrolling back to the top when the new DOM appears.
 	// Treat only scroll events after the transition as reading activity.
 	let paused = root.classList.contains("is-changing");
-	let prior = !locked && !location.hash ? readPosition(path) : null;
+	const nativeRestore = root.hasAttribute("data-restore-article");
+	let prior = remember && !location.hash && !(nativeRestore && window.scrollY > innerHeight)
+		? readPosition(path) : null;
+	const resuming = takeResumeRequest(path) && !!prior && prior.percent < 100;
 	let frame = 0;
 	let timer = 0;
 	let lastY = window.scrollY;
@@ -141,7 +146,12 @@ function mountReader(post: HTMLElement) {
 			}
 		}, { signal, capture: true });
 	}
-	const measureBlocks = prepareSections(post, paused, signal);
+	const measureBlocks = prepareSections(post, paused, signal, resuming || nativeRestore);
+	if (nativeRestore) {
+		const release = () => { delete root.dataset.restoreArticle; };
+		if (document.readyState === "complete") release();
+		else window.addEventListener("pageshow", release, { once: true, signal });
+	}
 
 	function apply(save = true) {
 		for (const field of inputs) {
@@ -203,11 +213,11 @@ function mountReader(post: HTMLElement) {
 	apply(false);
 
 	function store() {
-		if (locked || paused || !body?.isConnected || !seenScroll || prior) return;
+		if (!remember || paused || !body?.isConnected || !seenScroll || prior) return;
 		const saved = measurePosition(body, headings);
 		if (!saved.percent) return;
 		try {
-			localStorage.setItem("reading:" + path, JSON.stringify(saved));
+			localStorage.setItem("reading:" + path, JSON.stringify({ ...saved, savedAt: Date.now() }));
 		} catch {
 			/* optional */
 		}
@@ -237,10 +247,35 @@ function mountReader(post: HTMLElement) {
 		if (!body || paused) return;
 		seenScroll = true;
 		if (!frame) frame = requestAnimationFrame(update);
-		if (!locked) {
+		if (remember) {
 			clearTimeout(timer);
 			timer = window.setTimeout(store, 350);
 		}
+	}
+
+	// Wait for the incoming article's geometry and Swup's scroll reset. A
+	// gesture while fonts are in flight always wins over a pending jump.
+	function resumeFromArchive(content: HTMLElement) {
+		const activity = new AbortController();
+		const stop = () => activity.abort();
+		signal.addEventListener("abort", stop, { once: true });
+		const options = { signal: activity.signal, capture: true, passive: true };
+		for (const type of ["pointerdown", "wheel", "keydown", "touchstart", "popstate"])
+			window.addEventListener(type, stop, options);
+		document.addEventListener("swup:visit:start", stop, options);
+		const jump = () => requestAnimationFrame(async () => {
+			await document.fonts.ready;
+			if (activity.signal.aborted) return;
+			stop();
+			if (!prior || !content.isConnected || location.hash) return;
+			updateFormulaOverflow(content.querySelectorAll(".katex-display"));
+			const saved = prior;
+			prior = null;
+			restorePosition(content, headings, saved);
+			update();
+		});
+		if (paused) document.addEventListener("swup:visit:end", jump, options);
+		else jump();
 	}
 
 	function attachBody() {
@@ -250,13 +285,22 @@ function mountReader(post: HTMLElement) {
 			body.querySelectorAll<HTMLElement>(":is(h1,h2,h3,h4,h5,h6)[id]"),
 		);
 		if (location.hash) cancelJump = alignLinkedHeading(body, signal);
+		const tools = post.querySelector<HTMLTemplateElement>("template[data-table-tools]");
+		if (tools) {
+			const content = body;
+			void import("./table-tools").then(({ mountTables }) =>
+				mountTables(content, tools, signal),
+			);
+		}
 		if (body.querySelector(".katex")) {
 			const content = body;
 			void import("./formula-tools").then(({ mountFormulas }) =>
 				mountFormulas(content, signal),
 			);
 		}
-		if (prior && prior.percent < 100) {
+		if (resuming) {
+			resumeFromArchive(body);
+		} else if (prior && prior.percent < 100) {
 			const heading = headings.find((item) => item.id === prior?.heading);
 			const title = heading?.textContent?.replace(/#+\s*$/, "").trim();
 			prompt.querySelector("span")!.textContent =
@@ -347,7 +391,7 @@ function mountReader(post: HTMLElement) {
 					prompt.hidden = true;
 					if (button.dataset.reader === "resume" && saved && body) {
 						restorePosition(body, headings, saved);
-					} else if (!locked) {
+					} else if (remember) {
 						try {
 							localStorage.removeItem("reading:" + path);
 						} catch {
@@ -411,6 +455,7 @@ function mountReader(post: HTMLElement) {
 		grid?.style.removeProperty("--reader-width");
 		for (const name of [
 			"data-reader",
+			"data-restore-article",
 			"data-reader-focus",
 			"data-reader-paper",
 		])

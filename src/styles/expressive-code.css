@@ -464,17 +464,6 @@
 	border-radius: 0;
 }
 .code-viewer .frame pre code { font-size: var(--reader-code); }
-.article-dialog [data-copied], .code-tools [data-copied] { position: relative; }
-.article-dialog [data-copied]::after, .code-tools [data-copied]:not(.copy-btn)::after {
-	content: attr(data-copied);
-	position: absolute;
-	inset: 0;
-	display: grid;
-	place-items: center;
-	color: var(--btn-content);
-	background: var(--btn-regular-bg);
-	border-radius: inherit;
-}
 @media (max-width: 600px) {
 	.code-viewer.article-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
 	.code-viewer .frame header button { padding: .25rem .45rem; }

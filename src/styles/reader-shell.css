@@ -1,0 +1,34 @@
+/* Persistent shell controls and home cards outlive the article on Swup visits. */
+:root:not([data-reader]) #display-setting [data-reader],
+#reading-strip, #reading-meter {
+	display: none;
+}
+
+progress[data-post-progress] {
+	position: absolute;
+	inset: auto 0 0;
+	z-index: 2;
+	width: 100%;
+	height: .23rem;
+	appearance: none;
+	border: none;
+	background: var(--btn-regular-bg);
+	accent-color: var(--primary);
+}
+progress[data-post-progress]::-webkit-progress-bar { background: var(--btn-regular-bg); }
+progress[data-post-progress]::-webkit-progress-value { background: var(--primary); }
+progress[data-post-progress]::-moz-progress-bar { background: var(--primary); }
+
+#navbar-wrapper:has(#search-panel:not([inert])) {
+	position: fixed !important;
+	top: 0 !important;
+	left: 50%;
+	width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 2rem));
+	transform: translateX(-50%) !important;
+	opacity: 1 !important;
+	pointer-events: auto !important;
+}
+#top-row:has(#search-panel:not([inert])) ~ #reading-strip { display: none; }
+@media (max-width: 767px) {
+	#navbar-wrapper:has(#search-panel:not([inert])) { width: 100%; }
+}

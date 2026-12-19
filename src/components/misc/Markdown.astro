@@ -3,6 +3,9 @@ import "@/styles/markdown.css";
 import "@/styles/markdown-extend.styl";
 import "@/styles/post-content-rails.css";
 import katexStyles from "@/styles/katex.css?url";
+import codeStyles from "@/styles/expressive-code.css?url";
+import readerStyles from "@/styles/reading.css?url";
+import TableTools from "@components/features/posts/TableTools.astro";
 
 interface Props {
 	class: string;
@@ -12,11 +15,17 @@ const className = Astro.props.class;
 // 检查已渲染的 HTML，代码示例中的 $ 或 LaTeX 文本不会误加载公式样式。
 const content = await Astro.slots.render("default");
 const hasMath = content.includes('class="katex"');
+const isArticle = className.split(/\s+/).includes("markdown-content");
+const hasCode = content.includes('class="expressive-code') || content.includes('class="rehype-code-group');
+const hasTables = isArticle && content.includes('class="table-wrapper"');
 ---
 
 {hasMath && <link rel="stylesheet" href={katexStyles} data-katex />}
+{hasCode && <link rel="stylesheet" href={codeStyles} data-code-styles />}
+{hasCode && !isArticle && !import.meta.env.DEV && <link rel="stylesheet" href={readerStyles} data-reader-styles />}
 <div
 	data-pagefind-body={Astro.props.indexable === false ? undefined : ""}
 	class={`prose dark:prose-invert prose-base !max-w-none custom-md ${className}`}
 	set:html={content}
 />
+{hasTables && <TableTools />}

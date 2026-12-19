@@ -1,6 +1,8 @@
 <script lang="ts">
+import Icon from "@iconify/svelte";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
+import { requestResume, unfinishedPosts } from "@/scripts/reading-position";
 import { formatDateToYYYYMMDD, getPostDateParts } from "@utils/date-utils";
 import { comparePublishedDatesDescending } from "@utils/post-date-utils";
 import { onMount } from "svelte";
@@ -8,16 +10,29 @@ import type { ArchivePanelProps, Group, Post } from "./types";
 
 const { sortedPosts }: ArchivePanelProps = $props();
 let search = $state("");
+let showReading = $state(false);
+let recent = $state.raw<ReturnType<typeof unfinishedPosts<Post>>>([]);
 
 // 静态 HTML 输出完整归档，挂载后再应用当前 URL 的筛选条件。
 onMount(() => {
-	const sync = () => { search = window.location.search; };
+	const sync = () => {
+		search = window.location.search;
+		recent = unfinishedPosts(groups.flatMap((group) => group.posts), location.origin);
+		if (!recent.length) showReading = false;
+	};
+	const onStorage = (event: StorageEvent) => {
+		if (!event.key || event.key.startsWith("reading:")) sync();
+	};
 	sync();
 	document.addEventListener("swup:page:view", sync);
 	window.addEventListener("popstate", sync);
+	window.addEventListener("pageshow", sync);
+	window.addEventListener("storage", onStorage);
 	return () => {
 		document.removeEventListener("swup:page:view", sync);
 		window.removeEventListener("popstate", sync);
+		window.removeEventListener("pageshow", sync);
+		window.removeEventListener("storage", onStorage);
 	};
 });
 
@@ -93,7 +108,7 @@ const groups: Group[] = $derived.by(() => {
 </script>
 
 <div class="card-base px-8 py-6">
-	{#each groups as group (group.year)}
+	{#each groups as group, index (group.year)}
 		<div>
 			<div class="flex flex-row w-full items-center h-15">
 				<div
@@ -107,7 +122,7 @@ const groups: Group[] = $derived.by(() => {
                   -outline-offset-2 z-50"
 					></div>
 				</div>
-				<div class="w-[70%] md:w-[80%] transition text-left text-50">
+				<div class="flex-1 transition text-left text-50">
 					{group.posts.length}
 					{i18n(
 						group.posts.length === 1
@@ -115,7 +130,34 @@ const groups: Group[] = $derived.by(() => {
 							: I18nKey.postsCount,
 					)}
 				</div>
+				{#if index === 0 && recent.length}
+					<button class="btn-regular resume-toggle" type="button"
+						aria-expanded={showReading} aria-controls="archive-reading"
+						onclick={() => showReading = !showReading}>
+						<Icon icon="material-symbols:history-rounded" />
+						继续阅读
+						<span>{recent.length}</span>
+						<Icon icon="material-symbols:expand-more-rounded" />
+					</button>
+				{/if}
 			</div>
+
+			{#if index === 0 && recent.length}
+				<nav id="archive-reading" aria-label="未读完的文章" hidden={!showReading} data-pagefind-ignore>
+					{#each recent as { post, path, percent } (path)}
+						<a href={post.url} title={post.data.title}
+							onclick={(event) => {
+								if (event.button === 0 && !event.defaultPrevented && !event.metaKey &&
+									!event.ctrlKey && !event.altKey && !event.shiftKey) requestResume(path);
+							}}>
+							<span>{post.data.title}</span>
+							<progress max="100" value={percent} aria-label="阅读进度"></progress>
+							<small>{percent}%</small>
+							<Icon icon="material-symbols:arrow-forward-rounded" />
+						</a>
+					{/each}
+				</nav>
+			{/if}
 
 			{#each group.posts as post (post.id)}
 				<a
@@ -168,3 +210,56 @@ const groups: Group[] = $derived.by(() => {
 		</div>
 	{/each}
 </div>
+
+<style>
+	.resume-toggle {
+		display: inline-flex;
+		gap: .35rem;
+		align-items: center;
+		padding: .48rem .65rem;
+		border-radius: .8rem;
+		font-size: .9rem;
+		font-family: inherit;
+		white-space: nowrap;
+	}
+	.resume-toggle :global(svg) { font-size: 1.1rem; }
+	.resume-toggle[aria-expanded="true"] :global(svg:last-child) { transform: rotate(180deg); }
+	#archive-reading {
+		/* Leave room for the half-height timeline connector on the first post. */
+		margin: .3rem 0 1.25rem;
+		padding: .4rem;
+		border-radius: .9rem;
+		background: var(--btn-plain-bg-hover);
+	}
+	#archive-reading a {
+		display: grid;
+		align-items: center;
+		grid-template-columns: minmax(0, 1fr) min(22%, 8rem) 3rem auto;
+		gap: .65rem;
+		padding: .75rem;
+		font-size: .95rem;
+		border-radius: .65rem;
+		color: var(--btn-content);
+	}
+	#archive-reading a:hover, #archive-reading a:focus-visible { background: var(--card-bg); }
+	#archive-reading a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+	#archive-reading small { font-size: .85rem; text-align: right; }
+	#archive-reading progress {
+		appearance: none;
+		width: 100%;
+		height: .32rem;
+		overflow: hidden;
+		background: var(--card-bg);
+		border: 0;
+		border-radius: .5rem;
+	}
+	progress::-webkit-progress-bar { background: var(--card-bg); }
+	progress::-webkit-progress-value { background: var(--primary); }
+	progress::-moz-progress-bar { background: var(--primary); }
+	@media (width < 540px) {
+		#archive-reading a { grid-template-columns: minmax(0, 1fr) 2.5rem auto; gap: .4rem; }
+		#archive-reading progress { grid-column: 1 / -1; grid-row: 2; }
+		#archive-reading a span { white-space: normal; overflow-wrap: anywhere; }
+		.resume-toggle { padding: .45rem; gap: .25rem; }
+	}
+</style>

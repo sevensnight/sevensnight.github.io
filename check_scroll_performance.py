@@ -133,7 +133,7 @@ def check_queue(page, session, width, screenshots):
     rows.nth(1).click()
     panel.locator('[aria-label="暂停"]').wait_for()
     page.wait_for_timeout(600)
-    assert rows.nth(1).get_attribute("aria-selected") == "true"
+    assert rows.nth(1).get_attribute("aria-current") == "true"
     if screenshots:
         panel.screenshot(path=screenshots / f"music-queue-{width}.png")
     queue.hover()
@@ -143,7 +143,7 @@ def check_queue(page, session, width, screenshots):
     assert top > 350, f"Wheel ignored or queue snapped to {top}"
     # Repaint the homepage while the player is active and the queue is scrolled.
     themes = [check_theme(page, width), check_theme(page, width)]
-    assert queue.is_visible() and rows.nth(1).get_attribute("aria-selected") == "true"
+    assert queue.is_visible() and rows.nth(1).get_attribute("aria-current") == "true"
     assert panel.locator('[aria-label="暂停"]').is_visible(), "Theme switch paused the song"
     start_time = panel.locator(".time-label").inner_text()
     page.wait_for_timeout(1100)

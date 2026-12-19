@@ -1,0 +1,107 @@
+/* Keep the button outside the scrolling area so it never obscures a cell. */
+.reader-table-frame {
+	display: flex;
+	align-items: flex-start;
+	gap: .4rem;
+}
+.reader-table-frame > .table-wrapper {
+	min-width: 0;
+	flex: 1;
+}
+.reader-table-frame > .table-expand:not([hidden]) {
+	display: grid;
+	place-items: center;
+	position: sticky;
+	top: 5.25rem;
+	flex: none;
+	width: 2.25rem;
+	aspect-ratio: 1;
+	border-radius: .7rem;
+	font-size: 1.125rem;
+}
+.reader-table-frame > .table-expand[hidden] { display: none; }
+.article-dialog.table-viewer {
+	width: min(76rem, calc(100vw - 2rem));
+	max-width: none;
+	overflow: hidden;
+}
+.table-viewer[open] {
+	display: flex;
+	flex-direction: column;
+}
+.table-viewer > header {
+	padding: .75rem 1rem;
+	background: var(--card-bg);
+	gap: .45rem;
+	flex: none;
+}
+.table-viewer header strong { margin-right: auto; font-size: 1.08rem; }
+.table-viewer header button { font-family: inherit; font-size: .9rem; }
+.table-viewer header button[hidden] { display: none; }
+.table-viewer header svg { font-size: 1.25rem; }
+.table-viewer [aria-pressed="true"] { color: var(--btn-content); background: var(--btn-regular-bg); }
+.table-viewer .table-viewport {
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-bg) transparent;
+	margin: 0 1rem 1rem;
+	border-radius: .7rem;
+}
+.table-viewer .table-viewport:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+.table-viewer .table-viewport > table {
+	overflow: visible;
+	border-radius: .7rem;
+}
+.table-viewer .table-viewport thead {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--card-bg);
+}
+.table-viewer .table-viewport :is(th, td) {
+	padding: .65rem .9rem;
+	line-height: 1.6;
+	vertical-align: top;
+}
+.table-viewer [data-wrap-lines] :is(th, td) {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	min-width: min(5rem, 15vw);
+}
+.table-viewer [data-wrap-lines] th { text-wrap: balance; }
+.table-viewer [data-many-columns] :is(th, td) {
+	min-width: 2.1em;
+	padding-inline: .55rem;
+}
+.table-viewer .table-viewport th[scope="row"] {
+	position: sticky;
+	left: 0;
+	background-color: color-mix(in srgb, var(--primary) 12%, var(--card-bg));
+}
+.table-viewer [data-wrap-lines] code { white-space: pre-wrap; }
+@media (width < 640px) {
+	.article-dialog.table-viewer {
+		width: calc(100vw - 1rem);
+		max-height: calc(100dvh - 1rem);
+	}
+	.table-viewer > header { padding: .65rem; gap: .35rem; }
+	.table-viewer header button { width: 2.5rem; height: 2.5rem; padding: 0; }
+	.table-viewer header button span { display: none; }
+	.table-viewer header [data-copied]::after { font-size: .75rem; white-space: nowrap; }
+	.table-viewer .table-viewport { margin: 0 .55rem .6rem; }
+	.table-viewer .table-viewport :is(th, td) { padding: .55rem .5rem; }
+	.table-viewer [data-many-columns] :is(th, td) { padding-inline: .34em; }
+}
+@media (width < 360px) {
+	.table-viewer > header { gap: .15rem; }
+	.table-viewer header strong { font-size: .92rem; }
+}
+@media print {
+	.reader-table-frame { display: block; }
+	.reader-table-frame > .table-expand:not([hidden]), .table-viewer[open] { display: none; }
+}

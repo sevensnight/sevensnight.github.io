@@ -5,6 +5,7 @@ export interface ArchivePanelProps {
 export interface Post {
 	id: string;
 	url?: string;
+	canResume: boolean;
 	data: {
 		title: string;
 		tags: string[];

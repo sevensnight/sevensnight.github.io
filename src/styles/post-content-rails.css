@@ -33,6 +33,7 @@ html[data-layout-variant="post"]
   :where(.markdown-content, .markdown-section)
   > :is(
     .table-wrapper,
+    .reader-table-frame,
     .expressive-code,
     .rehype-code-group,
     .katex-display,

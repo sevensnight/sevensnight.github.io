@@ -49,16 +49,23 @@ LOAD = """() => {
     const current = [...document.querySelectorAll('#banner-carousel picture img')]
         .filter(img => candidates.has(img.currentSrc) && img.naturalWidth > 1);
     const math = document.querySelector('link[rel=stylesheet][data-katex]');
-    const mathHints = [...document.querySelectorAll('head link[rel=preload][as=style]')]
-        .filter(l => l.href === math?.href && matchMedia(l.media || 'all').matches);
+    const code = document.querySelector('link[rel=stylesheet][data-code-styles]');
+    const activeHints = [...document.querySelectorAll('head link[rel=preload]')]
+        .filter(l => matchMedia(l.media || 'all').matches);
+    const fonts = activeHints.filter(l => l.hasAttribute('data-math-font'));
+    const timesLoaded = link => resources.filter(r => r.name === link?.href).length;
     return {
         ...window.__loadMetrics,
         fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0),
         js: resources.filter(r => new URL(r.name).pathname.endsWith('.js')).length,
         banner_hints: hints.length, banner_loads: requested.length,
         matched: requested.every(r => current.some(i => i.currentSrc === r.name)),
-        formula_hints: mathHints.length,
-        formula_loads: resources.filter(r => r.name === math?.href).length,
+        formula_hints: activeHints.filter(l => l.href === math?.href).length,
+        formula_loads: timesLoaded(math),
+        math_font_hints: fonts.length,
+        math_fonts_reused: fonts.every(l => l.fetchPriority === 'low' && timesLoaded(l) === 1),
+        code_hints: activeHints.filter(l => l.href === code?.href).length,
+        code_loads: timesLoaded(code),
     };
 }"""
 
@@ -236,6 +243,9 @@ def check(browser, base, width, path, args):
     assert data["banner_hints"] == data["banner_loads"] == expected and data["matched"], data
     assert data["formula_hints"] == int(path != "/" and width < 1280), data
     assert data["formula_loads"] == int(path != "/"), data
+    assert data["math_font_hints"] == 2 * data["formula_hints"] and data["math_fonts_reused"], data
+    assert data["code_hints"] == int(path != "/" and width < 1280), data
+    assert data["code_loads"] == int(path != "/"), data
     if path == "/" and width in (args.widths[0], args.widths[-1]):
         data["navigation"] = check_repeated_visits(page, session)
         check_early_visit(page, base)

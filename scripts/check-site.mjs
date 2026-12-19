@@ -96,6 +96,14 @@ export async function checkSite(root = "dist", posts = "src/content/posts") {
 			errors.add(file + " → 文章 canonical 不匹配");
 		if (path === routePath(new URL(article, base))) articles.add(path);
 		if (entry.hasAttribute("data-draft")) errors.add(file + " → 检测到草稿");
+		if (!doc.querySelector("link[data-reader-styles]"))
+			errors.add(file + " → 缺少阅读工具样式");
+		const content = entry.querySelector(".markdown-content");
+		if (content?.querySelector(".expressive-code, .rehype-code-group") && !entry.querySelector("link[data-code-styles]"))
+			errors.add(file + " → 缺少代码工具样式");
+		if (content?.querySelector(".table-wrapper > table") &&
+			(!entry.querySelector("template[data-table-tools]") || !entry.querySelector("link[data-table-styles]")))
+			errors.add(file + " → 缺少宽表格查看器或对应样式");
 		if (entry.hasAttribute("data-encrypted")) {
 			if (!/\bnoindex\b/i.test(
 				doc.querySelector('meta[name="robots"]')?.getAttribute("content") ?? "",

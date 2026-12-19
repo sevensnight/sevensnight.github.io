@@ -21,8 +21,10 @@ const queueKey = [
 	musicPlayerConfig.id,
 ].join(":");
 
+export const favoritesKey = queueKey + ":favorites";
+
 // Signed Meting URLs expire. Persist a stable song identity, never a download URL.
-function trackKey(song: Song): string {
+export function trackKey(song: Song): string {
 	return song.id ? "id/" + song.id : JSON.stringify([song.title, song.artist]);
 }
 

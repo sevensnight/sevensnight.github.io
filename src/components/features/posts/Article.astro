@@ -15,6 +15,9 @@ import { ReadingTime, WordCount } from "@components/features/posts/atoms";
 import License from "@components/misc/License.astro";
 import Markdown from "@components/misc/Markdown.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import mathMainFont from "katex/dist/fonts/KaTeX_Main-Regular.woff2?url";
+import mathItalicFont from "katex/dist/fonts/KaTeX_Math-Italic.woff2?url";
+import codeStyles from "@/styles/expressive-code.css?url";
 import katexStyles from "@/styles/katex.css?url";
 import { renderPostContent } from "@utils/content-renderer";
 import { getRelatedPosts } from "@utils/content-utils";
@@ -85,6 +88,10 @@ const posterAvatarUrl = (await resolveImageMetadata(profileConfig.avatar ?? ""))
 
 // 判断是否为加密文章
 const isEncrypted = entry.data.encrypted;
+const isLongArticle = !isEncrypted && headings.length >= 20;
+const publicMarkup = isEncrypted ? "" : entry.rendered?.html ?? "";
+const hasMath = publicMarkup.includes('class="katex"');
+const narrowScreen = "(width < 1280px)";
 const publicDescription = getPostPublicDescription(
 	entry.data,
 	entry.data.title,
@@ -131,10 +138,31 @@ const jsonLd = {
 	wordCount={remarkPluginFrontmatter.words}
 >
 	<Fragment slot="head">
-		{/* On narrow screens the article starts in the viewport. Let the
-		    browser discover its formula styles before reaching the body. */}
-		{!isEncrypted && entry.rendered?.html.includes('class="katex"') && (
-			<link rel="preload" as="style" href={katexStyles} media="(width < 1280px)" />
+		{/* Native scroll restoration runs before the reader module. Estimated
+		    chapter heights would clamp a deep reload to the wrong paragraph. */}
+		{isLongArticle && (
+			<script is:inline>
+				if (document.readyState === "loading" && !location.hash &&
+					["reload", "back_forward"].includes(performance.getEntriesByType("navigation")[0]?.type)) {
+					document.documentElement.dataset.restoreArticle = "";
+				}
+			</script>
+		)}
+		{/* A narrow screen starts in the article. Resolve code preview heights
+		    before first paint and let math fonts follow the critical styles. */}
+		{publicMarkup.includes('class="expressive-code') && (
+			<link rel="preload" as="style" href={codeStyles} media={narrowScreen} />
+		)}
+		{hasMath && (
+			<>
+				<link rel="preload" as="style" href={katexStyles} media={narrowScreen} />
+				<link rel="preload" as="font" type="font/woff2" href={mathMainFont}
+					media={narrowScreen} crossorigin="anonymous" fetchpriority="low" data-math-font />
+				{publicMarkup.includes("mathnormal") && (
+					<link rel="preload" as="font" type="font/woff2" href={mathItalicFont}
+						media={narrowScreen} crossorigin="anonymous" fetchpriority="low" data-math-font />
+				)}
+			</>
 		)}
 		{(shareImage || siteConfig.generateOgImages) && (
 			<>
@@ -156,7 +184,7 @@ const jsonLd = {
 		<div
 			id="post-container"
 			data-article-url={canonicalUrl.pathname}
-			data-long-article={!isEncrypted && headings.length >= 20 ? "" : undefined}
+			data-long-article={isLongArticle ? "" : undefined}
 			data-encrypted={isEncrypted ? "true" : undefined}
 			data-draft={entry.data.draft ? "true" : undefined}
 			data-pagefind-ignore={isAlternatePath ? "all" : undefined}

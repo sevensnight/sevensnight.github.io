@@ -2,6 +2,7 @@ export interface ReadingPosition {
 	heading: string;
 	ratio: number;
 	percent: number;
+	savedAt?: number;
 }
 
 export function readPosition(path: string): ReadingPosition | null {
@@ -24,6 +25,55 @@ export function readPosition(path: string): ReadingPosition | null {
 		/* storage may be unavailable */
 	}
 	return null;
+}
+
+// Resolve from the site's current public list instead of enumerating browser
+// storage. Old, deleted and now-private entries must not resurface here.
+export function unfinishedPosts<T extends { canResume: boolean; url?: string }>(
+	posts: T[],
+	origin: string,
+) {
+	return posts.flatMap((post) => {
+		if (!post.canResume || !post.url) return [];
+		let url: URL;
+		try {
+			url = new URL(post.url, origin);
+		} catch {
+			return [];
+		}
+		if (url.origin !== origin) return [];
+		const path = url.pathname;
+		const saved = readPosition(path);
+		if (!saved || saved.percent === 100) return [];
+		const stamp = saved.savedAt ?? 0;
+		const savedAt = Number.isSafeInteger(stamp) && stamp > 0 ? stamp : 0;
+		return [{ post, path, percent: saved.percent, savedAt }];
+	}).sort((a, b) => b.savedAt - a.savedAt);
+}
+
+// One explicit click applies to the next visit in this tab only. Do not put
+// a reader's position in a shared URL, the browser history or analytics.
+const intentKey = "blog:continue-once";
+
+export function requestResume(path: string) {
+	try {
+		sessionStorage.setItem(intentKey, JSON.stringify({ path, time: Date.now() }));
+	} catch {
+		// The article still offers its regular resume prompt.
+	}
+}
+
+export function takeResumeRequest(path: string) {
+	try {
+		const raw = sessionStorage.getItem(intentKey);
+		if (!raw) return false;
+		sessionStorage.removeItem(intentKey);
+		const request = JSON.parse(raw);
+		const age = Date.now() - request?.time;
+		return request?.path === path && age >= 0 && age < 30_000;
+	} catch {
+		return false;
+	}
 }
 
 // Headings are ordered. Read only the handful of rectangles needed for the

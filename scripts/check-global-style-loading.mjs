@@ -71,6 +71,7 @@ const pages = [
 		name: "Homepage",
 		htmlPath: "index.html",
 		requiredMarkup: [],
+		excludedRules: [".reading-tools", ".table-viewport", ".expressive-code.auto-collapsible"],
 		requiredRules: [
 			["--page-bg:", "page background variable"],
 			["--card-bg:", "card background variable"],
@@ -92,6 +93,11 @@ const pages = [
 
 for (const page of pages) {
 	const { html, loadedCss, stylesheetUrls } = await loadPageStyles(page.htmlPath);
+	for (const token of page.excludedRules ?? []) {
+		if (loadedCss.includes(token)) {
+			throw new Error(`${page.name} unexpectedly loads article styles for ${token}`);
+		}
+	}
 	const missingMarkup = page.requiredMarkup
 		.filter(([token]) => !html.includes(token))
 		.map(([, description]) => description);

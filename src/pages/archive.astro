@@ -15,6 +15,7 @@ const showCategoryBar = siteConfig.postListLayout.categoryBar?.enable ?? false;
 const posts = sortedPostsList.map((post) => ({
 	id: post.id,
 	url: post.url,
+	canResume: !post.data.encrypted && !post.data.draft,
 	data: {
 		title: post.data.title,
 		tags: post.data.tags,

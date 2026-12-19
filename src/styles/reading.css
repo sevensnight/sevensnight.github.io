@@ -7,8 +7,7 @@
 
 /* The settings dialog is mounted by the article. The strip and meter live
    outside the Swup container so transforms on cards never clip them. */
-:root:not([data-reader]) #display-setting [data-reader],
-#reading-strip, .reading-resume[hidden], #reading-meter {
+.reading-resume[hidden] {
 	display: none;
 }
 .reading-tools, [data-reader] .reading-resume:not([hidden]),
@@ -70,6 +69,17 @@
 html[data-article-modal] { overflow: hidden; }
 .article-dialog form { padding: 1rem 1.25rem; }
 .article-dialog header { justify-content: space-between; }
+.article-dialog [data-copied], .code-tools [data-copied] { position: relative; }
+.article-dialog [data-copied]::after, .code-tools [data-copied]:not(.copy-btn)::after {
+	content: attr(data-copied);
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--btn-content);
+	background: var(--btn-regular-bg);
+	border-radius: inherit;
+}
 .article-dialog :is(h2, #reading-title) { font-size: 1.15rem; font-weight: 700; }
 .article-dialog label {
 	display: flex;
@@ -108,20 +118,6 @@ html[data-article-modal] { overflow: hidden; }
 	transform: scaleX(0);
 	pointer-events: none;
 }
-progress[data-post-progress] {
-	position: absolute;
-	inset: auto 0 0;
-	z-index: 2;
-	width: 100%;
-	height: .23rem;
-	appearance: none;
-	border: none;
-	background: var(--btn-regular-bg);
-	accent-color: var(--primary);
-}
-progress[data-post-progress]::-webkit-progress-bar { background: var(--btn-regular-bg); }
-progress[data-post-progress]::-webkit-progress-value { background: var(--primary); }
-progress[data-post-progress]::-moz-progress-bar { background: var(--primary); }
 #post-container .custom-md {
 	font-size: var(--reader-size, 1rem);
 	line-height: var(--reader-leading, 1.75);
@@ -144,18 +140,7 @@ progress[data-post-progress]::-moz-progress-bar { background: var(--primary); }
 }
 [data-reader-focus] #main-grid #swup-container { width: 100% !important; max-width: none !important; }
 [data-reader-focus] #post-container { background-color: var(--card-bg) !important; }
-#navbar-wrapper:has(#search-panel:not([inert])) {
-	position: fixed !important;
-	top: 0 !important;
-	left: 50%;
-	width: min(calc(100% - 2rem), calc(var(--layout-page-width) - 2rem));
-	transform: translateX(-50%) !important;
-	opacity: 1 !important;
-	pointer-events: auto !important;
-}
-#top-row:has(#search-panel:not([inert])) ~ #reading-strip { display: none; }
 @media (max-width: 767px) {
-	#navbar-wrapper:has(#search-panel:not([inert])) { width: 100%; }
 	.reading-tools > button span { display: none; }
 	.reading-tools > button { padding: .35rem; width: 2.35rem; height: 2.35rem; }
 	.reading-resume { flex-wrap: wrap; }
@@ -167,7 +152,8 @@ progress[data-post-progress]::-moz-progress-bar { background: var(--primary); }
 /* Keep off-screen chapters out of the entrance animation. The reader
    releases these estimates in order, and immediately for anchor jumps. */
 @media screen and (scripting: enabled) {
-	#post-container[data-long-article]:not([data-sections-ready], :has(:target)) .markdown-section:not(:first-of-type, [data-rendered]) {
+	:root[data-restore-article] { scroll-behavior: auto !important; }
+	:root:not([data-restore-article]) #post-container[data-long-article]:not([data-sections-ready], :has(:target)) .markdown-section:not(:first-of-type, [data-rendered]) {
 		content-visibility: auto;
 		contain-intrinsic-block-size: auto 40rem;
 	}
