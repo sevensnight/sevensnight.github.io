@@ -8,10 +8,10 @@
 /* The settings dialog is mounted by the article. The strip and meter live
    outside the Swup container so transforms on cards never clip them. */
 :root:not([data-reader]) #display-setting [data-reader],
-#reading-strip, .reading-tools, .reading-resume[hidden], #reading-meter {
+#reading-strip, .reading-resume[hidden], #reading-meter {
 	display: none;
 }
-[data-reader] .reading-tools, [data-reader] .reading-resume:not([hidden]),
+.reading-tools, [data-reader] .reading-resume:not([hidden]),
 [data-reader-focus] #reading-strip, .reading-actions, .article-dialog header {
 	display: flex;
 	align-items: center;
@@ -21,6 +21,11 @@
 	margin-inline-start: auto;
 	color: var(--btn-content);
 	font-size: .85rem;
+}
+/* Reserve the final row while the reader module loads, including on touch screens. */
+:root:not([data-reader]) .reading-tools { visibility: hidden; }
+@media (scripting: none) {
+	.reading-tools { display: none; }
 }
 .reading-tools > button, #reading-strip button, .reading-resume button,
 .article-dialog :is(button, a[download]) {
@@ -162,15 +167,25 @@ progress[data-post-progress]::-moz-progress-bar { background: var(--primary); }
 /* Keep off-screen chapters out of the entrance animation. The reader
    releases these estimates in order, and immediately for anchor jumps. */
 @media screen and (scripting: enabled) {
-	#post-container[data-long-article]:not([data-sections-ready], :has(:target)) .markdown-section:not([data-rendered]) {
+	#post-container[data-long-article]:not([data-sections-ready], :has(:target)) .markdown-section:not(:first-of-type, [data-rendered]) {
 		content-visibility: auto;
 		contain-intrinsic-block-size: auto 40rem;
 	}
 	/* Remember the actual block sizes. Keep the same formatting context
 	   before and after skipping a list so its margins don't move headings. */
 	@supports (contain-intrinsic-block-size: auto none) {
+		/* Match content-visibility's containment before it takes effect.
+		   Otherwise visible short examples can blink when the article settles. */
+		#post-container[data-long-article] :is(
+			.markdown-section > .expressive-code:not(.auto-collapsible, [data-collapse-preview]),
+			.expressive-code .frame pre
+		) {
+			contain: layout style paint;
+		}
 		#post-container [data-inline-math-list] {
 			display: flow-root;
+			/* Preserve this formatting context when content-visibility turns on. */
+			contain: layout style paint;
 			& > li:first-child, & > li:first-child > p:first-child { margin-block-start: 0; }
 			& > li:last-child, & > li:last-child > p:last-child { margin-block-end: 0; }
 		}

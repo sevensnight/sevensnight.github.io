@@ -10,15 +10,11 @@ import TypewriterText from "@components/atoms/typewriter-text/TypewriterText.ast
 import { Icon } from "astro-icon/components";
 import { siteConfig } from "../../config";
 import { BANNER_HEIGHT_EXTEND } from "../../constants/constants";
-import { bannerMedia } from "../../scripts/motion";
-import { getImageFormats, getImageQuality } from "../../utils/image-utils";
+import type { getBannerSlides } from "./banner-slides";
 
 interface Props {
 	// Banner 配置
-	bannerImages: {
-		desktop: string | string[];
-		mobile: string | string[];
-	};
+	slides: ReturnType<typeof getBannerSlides>;
 
 	// 响应式
 	mobileNonHomeBannerClass?: string;
@@ -34,7 +30,11 @@ interface Props {
 }
 
 const {
-	bannerImages,
+	slides: {
+		desktop: desktopImages,
+		mobile: mobileImages,
+		carousel: isCarouselEnabled,
+	},
 	mobileNonHomeBannerClass = "",
 	showTextOverlay = false,
 	overlayTitle = siteConfig.banner.homeText?.title,
@@ -42,10 +42,6 @@ const {
 	typewriter = siteConfig.banner.homeText?.typewriter?.enable ?? false,
 	showWave = siteConfig.banner.waves?.enable ?? true,
 } = Astro.props;
-
-// 标准化图片数组
-const normalizeToArray = (images: string | string[]): string[] =>
-	Array.isArray(images) ? images : [images];
 
 // Each layer contains two equal periods of the same curve. Move the
 // composited outer boxes without changing SVG geometry between frames.
@@ -55,13 +51,6 @@ const waveLayers = [
 	{ y: 5, opacity: 0.75, delay: -4, duration: 13 },
 	{ y: 7, opacity: 1, delay: -5, duration: 20 },
 ];
-
-const desktopImages = normalizeToArray(bannerImages.desktop).filter(Boolean);
-const mobileImages = normalizeToArray(bannerImages.mobile).filter(Boolean);
-
-const isCarouselEnabled =
-	siteConfig.banner.carousel?.enable &&
-	(desktopImages.length > 1 || mobileImages.length > 1);
 
 // 轮播间隔最小 1.5 秒，防止 setInterval 卡顿
 const carouselIntervalMs = Math.max(
@@ -80,11 +69,6 @@ const kbDurationMs = carouselIntervalMs + fadeMs;
 
 const hasBannerCredit = siteConfig.banner.credit.enable;
 const hasBannerLink = !!siteConfig.banner.credit.url;
-
-const bannerQuality = getImageQuality();
-const bannerMobileQuality = Math.round(bannerQuality * 0.9);
-const mobileWidths = [640, 832, 1024, 1536];
-const bannerFormats = getImageFormats();
 ---
 
 <div
@@ -109,32 +93,22 @@ const bannerFormats = getImageFormats();
 					<ViewportImage
 						alt="Mobile banner image 1"
 						class="object-cover h-full w-full"
-						src={mobileImages[0]}
-						media={bannerMedia("mobile", !mobileNonHomeBannerClass)}
+						{...mobileImages[0]}
 						position={siteConfig.banner.position}
-						widths={mobileWidths}
-						sizes="100vw"
 						loading="eager"
 						fetchpriority="high"
-						quality={bannerMobileQuality}
-						formats={bannerFormats}
 					/>
 				</div>
 			)}
-			{mobileImages.slice(1).map((src, i) => (
+			{mobileImages.slice(1).map((slide, i) => (
 				<template class="banner-tpl-mobile">
 					<ViewportImage
 						alt={`Mobile banner image ${i + 2}`}
 						class="object-cover h-full w-full"
-						src={src}
-						media="(max-width: 767px)"
+						{...slide}
 						position={siteConfig.banner.position}
-						widths={mobileWidths}
-						sizes="100vw"
 						loading="lazy"
 						fetchpriority="low"
-						quality={bannerMobileQuality}
-						formats={bannerFormats}
 					/>
 				</template>
 			))}
@@ -146,32 +120,22 @@ const bannerFormats = getImageFormats();
 						id="banner"
 						alt="Desktop banner image 1"
 						class="object-cover h-full w-full"
-						src={desktopImages[0]}
-						media={bannerMedia("desktop", !mobileNonHomeBannerClass)}
+						{...desktopImages[0]}
 						position={siteConfig.banner.position}
-						widths={[1024, 1536, 2048, 2560]}
-						sizes="100vw"
 						loading="eager"
 						fetchpriority="high"
-						quality={bannerQuality}
-						formats={bannerFormats}
 					/>
 				</div>
 			)}
-			{desktopImages.slice(1).map((src, i) => (
+			{desktopImages.slice(1).map((slide, i) => (
 				<template class="banner-tpl-desktop">
 					<ViewportImage
 						alt={`Desktop banner image ${i + 2}`}
 						class="object-cover h-full w-full"
-						src={src}
-						media="(min-width: 768px)"
+						{...slide}
 						position={siteConfig.banner.position}
-						widths={[1024, 1536, 2048, 2560]}
-						sizes="100vw"
 						loading="lazy"
 						fetchpriority="low"
-						quality={bannerQuality}
-						formats={bannerFormats}
 					/>
 				</template>
 			))}
@@ -182,8 +146,8 @@ const bannerFormats = getImageFormats();
 			<script
 				is:inline
 				define:vars={{
-					desktopImages: bannerImages.desktop,
-					mobileImages: bannerImages.mobile,
+					desktopImages: desktopImages.map((image) => image.src),
+					mobileImages: mobileImages.map((image) => image.src),
 					position: siteConfig.banner.position,
 				}}
 			>

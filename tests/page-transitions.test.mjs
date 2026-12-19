@@ -2,12 +2,66 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { proseClassSelector } from "../postcss.config.mjs";
 import { updateFormulaOverflow } from "../src/scripts/formula-layout.ts";
+import { activatePageScripts, mountOnPage } from "../src/scripts/page-scripts.ts";
 import { alignLinkedHeading } from "../src/scripts/section-link.ts";
 import {
 	cancelThemeTransition,
 	transitionTheme,
 } from "../src/scripts/theme-optimizer.ts";
 import { panelManager } from "../src/utils/panel-manager.ts";
+
+test("Swup activates incoming scripts without running the surrounding layout again", (t) => {
+	const previous = globalThis.document;
+	t.after(() => { globalThis.document = previous; });
+	const added = [];
+	const script = {
+		isConnected: true,
+		attributes: [{ name: "type", value: "module" }],
+		textContent: "setup()",
+		replaceWith(node) { added.push([node.type, node.textContent]); },
+	};
+	const main = {
+		querySelectorAll(selector) {
+			assert.equal(selector, "script:not([data-swup-ignore-script])");
+			return [script, { ...script, isConnected: false }];
+		},
+	};
+	globalThis.document = {
+		getElementById: id => id === "swup-container" ? main : null,
+		createElement: () => ({ setAttribute(name, value) { this[name] = value; } }),
+	};
+	activatePageScripts();
+	assert.deepEqual(added, [["module", "setup()"]]);
+});
+
+test("repeated inline entries and cached visits share a single active component", (t) => {
+	const previous = globalThis.document;
+	t.after(() => { globalThis.document = previous; });
+	let present = true;
+	const doc = new EventTarget();
+	doc.querySelector = () => present;
+	globalThis.document = doc;
+	let calls = 0;
+	const install = () => mountOnPage("#test-list", signal => {
+		doc.addEventListener("layoutChange", () => calls++, { signal });
+	});
+	const fire = name => doc.dispatchEvent(new Event(name));
+	install();
+	install();
+	fire("astro:page-load");
+	fire("layoutChange");
+	assert.equal(calls, 1);
+	fire("astro:before-swap");
+	present = false;
+	fire("astro:page-load");
+	fire("layoutChange");
+	assert.equal(calls, 1);
+	present = true;
+	fire("astro:page-load");
+	install();
+	fire("layoutChange");
+	assert.equal(calls, 2);
+});
 
 test("normalize only the typography plugin's class word selector", () => {
 	for (const quote of ['"', "'", ""]) {

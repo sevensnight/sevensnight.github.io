@@ -26,6 +26,8 @@ import {
 import type { PanelHandler } from "./handlers/panel-handler";
 import { getPanelHandler, initPanelHandler } from "./handlers/panel-handler";
 import { checkKatex, initCustomScrollbar } from "./handlers/scroll-handler";
+import { activatePageScripts } from "./page-scripts";
+import { initTabTitle } from "./tab-title";
 
 /**
  * Swup 管理器类
@@ -59,6 +61,8 @@ export class SwupManager {
 			return;
 		}
 
+		document.addEventListener("astro:after-swap", activatePageScripts);
+		initTabTitle(document);
 		const transitionEffect = getTransitionEffect();
 		transitionEffect.applyConfig();
 
@@ -199,6 +203,7 @@ export class SwupManager {
 	 * 销毁管理器
 	 */
 	destroy(): void {
+		document.removeEventListener("astro:after-swap", activatePageScripts);
 		this.hooksManager = null;
 		this.fancyboxHandler.destroy();
 		this.backToTopHandler.destroy();

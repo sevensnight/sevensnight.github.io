@@ -145,7 +145,7 @@
 }
 
 /* 折叠时把语言标识放在底部渐隐区，避免挡住右上角的操作。 */
-:root .expressive-code.auto-collapsible.collapsed .frame[data-language]::after {
+:root .expressive-code:is([data-collapse-preview], .auto-collapsible.collapsed) .frame[data-language]::after {
   top: auto;
   bottom: 0.5rem;
 }
@@ -155,11 +155,15 @@
 }
 
 @media screen and (hover: none) and (scripting: enabled) {
-  /* 触屏没有悬停状态，给按钮预留独立空间，第一行仍可完整横向滚动。 */
+  /* Reserve the touch controls inside the preview from the first paint.
+     Moving this padding from the frame to the pre on load shifts the next section. */
   .expressive-code .frame:not(.has-title):not(.is-terminal) {
-    padding-top: 1.75rem;
+    padding-top: 0;
     background: var(--codeblock-bg);
     border-radius: var(--ec-brdRad, 0.75rem);
+  }
+  .expressive-code .frame:not(.has-title):not(.is-terminal) > pre {
+    padding-top: 2.65rem;
   }
 
   :root .expressive-code .frame[data-language]:not(.has-title):not(.is-terminal)::after {
@@ -316,25 +320,35 @@
 	margin-bottom: 0;
 }
 
-/* 行工具栏只占用已有的上边距，长代码展开后也能随手操作。 */
+/* Give sticky positioning the full button row as its boundary. Overlap
+   the pre instead of translating a zero-height row past the frame. */
 @media screen {
 	#swup-container:has(#post-container), #content-wrapper > div:has(> #post-container), #post-container {
 		overflow: clip;
 	}
 	.expressive-code { scroll-margin-top: 5rem; }
+	.expressive-code .frame {
+		--code-tool-size: 2rem;
+		--code-tool-inset: .6rem;
+		--code-tools-height: calc(var(--code-tool-size) + 2 * var(--code-tool-inset));
+	}
 	.expressive-code .code-tools {
-		height: 0;
+		box-sizing: border-box;
+		height: var(--code-tools-height);
+		padding-block: var(--code-tool-inset);
 		position: sticky;
-		top: .35rem;
+		top: calc(.35rem - var(--code-tools-offset, 0px));
 		z-index: 5;
 		display: flex;
 		align-items: flex-start;
 		justify-content: flex-end;
 		gap: .35rem;
 		margin-right: .65rem;
-		transform: translateY(.6rem);
 		pointer-events: none;
 	}
+	/* Only long open code needs to follow the reader. */
+	.expressive-code.collapsed .code-tools { position: relative; top: auto; }
+	.expressive-code .frame .code-tools + pre { margin-block-start: calc(-1 * var(--code-tools-height)); }
 	.expressive-code .frame .code-tools button,
 	.expressive-code .frame .code-extra {
 		position: relative;
@@ -348,7 +362,7 @@
 		cursor: pointer;
 		font-family: inherit;
 		font-size: .82rem;
-		height: 2rem;
+		height: var(--code-tool-size);
 		min-width: 2rem;
 		background: var(--btn-regular-bg);
 		color: var(--btn-content);
@@ -364,6 +378,7 @@
 		z-index: 3;
 		top: auto;
 		bottom: .45rem;
+		height: 2rem;
 		left: 50%;
 		transform: translateX(-50%);
 		padding-inline: .8rem;
@@ -372,15 +387,14 @@
 	.expressive-code .frame .code-tools [data-code-action="selected"] { padding-inline: .6rem; }
 	.expressive-code .frame .code-tools [data-code-action="menu"] { letter-spacing: .09em; }
 	@media (hover: hover) {
-		.expressive-code .frame:not(:hover, :focus-within, :has(.line-picked)) .code-tools button:not(.collapse-toggle-btn) {
+		.expressive-code .frame:not(:hover, :focus-within, :has(.line-picked)) .code-tools button:not(.collapsed .collapse-toggle-btn) {
 			opacity: 0;
 		}
 	}
 	@media (hover: none) {
-		.expressive-code .code-tools { transform: translateY(.15rem); margin-right: .35rem; }
-		.expressive-code .frame .code-tools button { min-width: 2.2rem; height: 2.2rem; }
-		.expressive-code .frame:not(.has-title):not(.is-terminal):has(.code-tools) { padding-top: 0; }
-		.expressive-code .frame:not(.has-title):not(.is-terminal) .code-tools + pre { padding-top: 2.65rem; }
+		.expressive-code .frame { --code-tool-size: 2.2rem; --code-tool-inset: .15rem; }
+		.expressive-code .code-tools { margin-right: .35rem; }
+		.expressive-code .frame .code-tools button { min-width: var(--code-tool-size); }
 	}
 	.expressive-code .ec-line .gutter { cursor: pointer; user-select: none; }
 	.expressive-code .ec-line .gutter:hover .ln { color: var(--primary); }

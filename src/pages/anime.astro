@@ -316,9 +316,13 @@ const emptyMessage = i18n(I18nKey.animeEmpty);
 				tryInit();
 			}
 
-			window.addEventListener("layoutChange", (event) => {
+			function onLayoutChange(event) {
 				updateAnimeListLayout(event.detail.layout);
-			});
+			}
+			window.addEventListener("layoutChange", onLayoutChange);
+			document.addEventListener("astro:before-swap", () => {
+				window.removeEventListener("layoutChange", onLayoutChange);
+			}, { once: true });
 		})();
 	</script>
 
@@ -336,6 +340,10 @@ const emptyMessage = i18n(I18nKey.animeEmpty);
 			listContainer.dataset.filtersReady = "true";
 			let hideTimer;
 			let observer;
+			document.addEventListener("astro:before-swap", () => {
+				clearTimeout(hideTimer);
+				observer?.disconnect();
+			}, { once: true });
 			filterTags.forEach((tag) => {
 				const clickHandler = function () {
 					if (this.classList.contains("anime-active")) {

@@ -128,6 +128,8 @@ const archiveUrl = url("/archive/");
 </style>
 
 <script>
+	import { mountOnPage } from "../../../scripts/page-scripts";
+
 	function updateCategoryBar() {
 		const bar = document.getElementById("category-bar");
 		if (!bar) {
@@ -217,7 +219,7 @@ const archiveUrl = url("/archive/");
 		}
 	}
 
-	function initScrollFeatures() {
+	function initScrollFeatures(signal: AbortSignal) {
 		const bar = document.getElementById("category-bar");
 		if (!bar) {
 			return;
@@ -238,12 +240,12 @@ const archiveUrl = url("/archive/");
 				e.preventDefault();
 				scroll.scrollLeft += e.deltaY;
 			},
-			{ passive: false },
+			{ passive: false, signal },
 		);
 
 		// 监听滚动更新提示图标
-		scroll.addEventListener("scroll", updateScrollHint);
-		window.addEventListener("resize", updateScrollHint);
+		scroll.addEventListener("scroll", updateScrollHint, { signal });
+		window.addEventListener("resize", updateScrollHint, { signal });
 		updateScrollHint();
 	}
 
@@ -277,11 +279,8 @@ const archiveUrl = url("/archive/");
 		}
 	}
 
-	updateCategoryBar();
-	initScrollFeatures();
-	document.addEventListener("astro:page-load", () => {
+	mountOnPage("#category-bar", (signal) => {
 		updateCategoryBar();
-		initScrollFeatures();
+		initScrollFeatures(signal);
 	});
-	document.addEventListener("swup:contentReplaced", updateCategoryBar);
 </script>

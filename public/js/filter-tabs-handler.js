@@ -65,10 +65,11 @@
 	}
 
 	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", onInit);
+		document.addEventListener("DOMContentLoaded", onInit, { once: true });
 	} else {
 		onInit();
 	}
 
-	document.addEventListener("astro:page-load", onInit);
+	// Each page that uses FilterTabs loads this script with its new markup.
+	// A second global listener per visit would keep every old initializer alive.
 })();

@@ -8,6 +8,14 @@ const bannerSource = await readFile(
 	new URL("../src/components/layout/Banner.astro", import.meta.url),
 	"utf8",
 );
+const bannerSlides = await readFile(
+	new URL("../src/components/layout/banner-slides.ts", import.meta.url),
+	"utf8",
+);
+const mainGrid = await readFile(
+	new URL("../src/layouts/MainGridLayout.astro", import.meta.url),
+	"utf8",
+);
 const wallpaperSource = await readFile(
 	new URL("../src/components/misc/FullscreenWallpaper.astro", import.meta.url),
 	"utf8",
@@ -50,8 +58,11 @@ const musicCoverSource = await readFile(
 describe("Default image loading boundary", () => {
 	it("uses media-qualified responsive sources for the first banner", () => {
 		assert.match(bannerSource, /ViewportImage/);
-		assert.match(bannerSource, /media="\(max-width: 767px\)"/);
-		assert.match(bannerSource, /media="\(min-width: 768px\)"/);
+		assert.match(bannerSlides, /bannerMedia\(kind, home \|\| index > 0\)/);
+		assert.match(mainGrid, /slides\.desktop\[0\], slides\.mobile\[0\]/);
+		assert.match(mainGrid, /slide\.media !== "not all" && <ViewportImage preloadOnly/);
+		assert.match(viewportImageSource, /imagesrcset=\{sources\[0\]\.srcset\}/);
+		assert.match(viewportImageSource, /imagesizes=\{sizes\}/);
 		assert.match(bannerSource, /loading="lazy"[\s\S]*fetchpriority="low"/);
 	});
 

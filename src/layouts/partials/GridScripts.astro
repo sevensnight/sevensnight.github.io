@@ -94,7 +94,7 @@ const {
 			return;
 		}
 
-		const isMobile = window.innerWidth < 1280;
+		const isMobile = matchMedia("(width < 1280px)").matches;
 		const isHomePage =
 			window.location.pathname === "/" || window.location.pathname === "";
 

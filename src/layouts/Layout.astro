@@ -307,6 +307,9 @@ const bannerOffset =
 		@media (width >= 1280px) {
 			/* Fullscreen removes the banner extension transform, so only the
 			   standard banner layout needs the matching sticky compensation. */
+			.enable-banner:not(.fullscreen-banner) #main-grid {
+				--code-tools-offset: var(--banner-height-extend);
+			}
 			.enable-banner:not(.fullscreen-banner) #sidebar-sticky {
 				top: calc(1rem - var(--banner-height-extend)) !important;
 			}
@@ -322,17 +325,6 @@ const bannerOffset =
 		}
 	}
 </style>
-
-<script>
-	// Swup 页面过渡管理器 - 统一入口
-	// 所有功能已重构为模块化架构，详见 src/scripts/ 目录
-	import { initSwupManager } from "../scripts/swup-manager";
-
-	import { initTabTitle } from "../scripts/tab-title";
-
-	initTabTitle(document);
-	initSwupManager();
-</script>
 
 <!-- 首页只读取卡片进度，进入正文后再加载阅读和代码工具。 -->
 <script>

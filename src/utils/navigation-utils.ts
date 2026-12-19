@@ -155,7 +155,7 @@ function isSameOrigin(url: string): boolean {
  */
 export function initLinkPreloading(): void {
 	// 如果 Swup 不可用或用户偏好减少动画，不进行预加载
-	if (!isSwupReady() || dataSaver()) {
+	if (!isSwupReady() || !window.swup?.preload || dataSaver()) {
 		return;
 	}
 

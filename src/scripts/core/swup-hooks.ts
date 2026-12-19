@@ -26,9 +26,31 @@ export interface SwupHookHandlers {
 
 // 访问对象类型
 interface VisitObject {
+	animation: { wait: boolean };
 	to: {
 		url: string;
+		document?: Document;
 	};
+}
+
+// Start the destination's local styles during the fade. Swup still installs
+// the actual stylesheets and waits for them before revealing the new page.
+function preloadVisitStyles(visit: VisitObject) {
+	const next = visit.to.document;
+	if (!next) return;
+	const present = new Set(Array.from(document.styleSheets, sheet => sheet.href));
+	for (const css of next.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]')) {
+		const href = css.href;
+		if (present.has(href) || !href.startsWith(location.origin + "/")) continue;
+		if (css.media && !matchMedia(css.media).matches) continue;
+		present.add(href);
+		const hint = document.createElement("link");
+		hint.rel = "preload";
+		hint.as = "style";
+		hint.href = href;
+		hint.dataset.visitStyle = "";
+		document.head.append(hint);
+	}
 }
 
 /**
@@ -76,6 +98,9 @@ export class SwupHooksManager {
 		this.registerLinkClickHook();
 		this.registerContentReplaceHook();
 		this.registerVisitStartHook();
+		window.swup.hooks.on("animation:out:start", (visit) => {
+			preloadVisitStyles(visit as VisitObject);
+		});
 		this.registerPageViewHook();
 		// Swup starts its fallback timer before the next paint. On a long
 		// article the timer can expire during layout, before opacity even
@@ -186,6 +211,8 @@ export class SwupHooksManager {
 	private registerVisitStartHook(): void {
 		window.swup!.hooks.on("visit:start", ((...args: unknown[]) => {
 			const visit = args[0] as VisitObject;
+			// Keep the current page visible while the request is in flight.
+			visit.animation.wait = true;
 			// 清理上一页的 Fancybox
 			this.handlers.cleanupFancybox?.();
 
@@ -221,6 +248,7 @@ export class SwupHooksManager {
 	 */
 	private registerVisitEndHook(): void {
 		const finish = () => {
+			for (const hint of document.head.querySelectorAll("link[data-visit-style]")) hint.remove();
 			this.extendPageHeight(true);
 			this.showTOC();
 		};
@@ -364,7 +392,7 @@ export class SwupHooksManager {
 			return;
 		}
 
-		const isMobile = window.innerWidth < 1280;
+		const isMobile = matchMedia("(width < 1280px)").matches;
 		mainContentWrapper.classList.remove("mobile-main-no-banner", "no-banner-layout");
 		mainContentWrapper.style.removeProperty("min-height");
 

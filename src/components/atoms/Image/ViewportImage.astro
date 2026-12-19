@@ -12,6 +12,7 @@ import {
 } from "../../../utils/image-utils";
 
 interface Props {
+	preloadOnly?: boolean;
 	id?: string;
 	src: string;
 	media: string;
@@ -27,6 +28,7 @@ interface Props {
 }
 
 const {
+	preloadOnly = false,
 	id,
 	src,
 	media,
@@ -70,25 +72,38 @@ function getImageMimeType(format: ImageFormat | undefined): string | undefined {
 }
 ---
 
-<picture id={id} class="block w-full h-full">
-	{sources.map((source) => (
-		<source
-			media={media}
-			srcset={source.srcset}
-			sizes={sizes}
-			type={getImageMimeType(source.format)}
-		/>
-	))}
-	<img
-		src={transparentFallback}
-		alt={alt}
-		class={className}
-		style={`object-position: ${position}`}
-		width={metadata?.width ?? 1}
-		height={metadata?.height ?? 1}
-		loading={loading}
-		decoding="async"
-		fetchpriority={fetchpriority}
+{preloadOnly ? (
+	sources[0] && <link
+		rel="preload"
+		as="image"
+		imagesrcset={sources[0].srcset}
+		imagesizes={sizes}
+		media={media}
+		type={getImageMimeType(sources[0].format)}
+		fetchpriority="high"
 		referrerpolicy={referrerPolicy}
 	/>
-</picture>
+) : (
+	<picture id={id} class="block w-full h-full">
+		{sources.map((source) => (
+			<source
+				media={media}
+				srcset={source.srcset}
+				sizes={sizes}
+				type={getImageMimeType(source.format)}
+			/>
+		))}
+		<img
+			src={transparentFallback}
+			alt={alt}
+			class={className}
+			style={`object-position: ${position}`}
+			width={metadata?.width ?? 1}
+			height={metadata?.height ?? 1}
+			loading={loading}
+			decoding="async"
+			fetchpriority={fetchpriority}
+			referrerpolicy={referrerPolicy}
+		/>
+	</picture>
+)}

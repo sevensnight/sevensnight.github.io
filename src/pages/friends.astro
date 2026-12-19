@@ -127,15 +127,14 @@ const allTags = Array.from(new Set(friendsList.flatMap((item) => item.tags)));
 				<Content />
 			</Markdown>
 
-			<!-- 隐藏元素用于传递 i18n 文本到全局脚本 -->
+			<!-- 为复制按钮提供当前语言的提示 -->
 			<div id="friends-copy-success-text" style="display: none;">
 				{i18n(I18nKey.friendsCopySuccess)}
 			</div>
 		</div>
 	</div>
 
-	<!-- 引用全局脚本 -->
-	<script is:inline src="/js/friends-page-handler.js"></script>
+	<script is:inline defer src="/js/friends-page-handler.js"></script>
 
 	<div class="mt-4">
 		<Comment path="/friends/" />

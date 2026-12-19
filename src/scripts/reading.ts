@@ -24,7 +24,9 @@ function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSi
 			list.dataset.inlineMathList = "";
 		}
 	}
-	const sections = [...post.querySelectorAll<HTMLElement>(".markdown-section")];
+	// Leave the opening section at each level in normal flow from the first
+	// paint, so its heading margins stay the same once the reader is ready.
+	const sections = [...post.querySelectorAll<HTMLElement>(".markdown-section:not(:first-of-type)")];
 	let index = 0;
 	let frame = 0;
 	let revision = 0;
@@ -69,9 +71,9 @@ function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSi
 		width = window.innerWidth;
 		measureBlocks();
 	}, { signal });
-	// On the first navigation the lazy reader module can arrive after
-	// visit:end. A direct load has no incoming Swup animation to protect.
-	if (!post.closest("[data-navigated]") || location.hash || window.scrollY > innerHeight) {
+	// A cold visit also needs time to paint and respond to input. Only lay
+	// out the entire article at once when restoring a destination inside it.
+	if (!sections.length || location.hash || window.scrollY > innerHeight) {
 		finish();
 		return measureBlocks;
 	}

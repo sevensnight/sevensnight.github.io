@@ -14,46 +14,43 @@ const { enable, height, duration } = Astro.props;
 	<>
 		<div
 			id="page-progress-bar"
-			style={`--page-progress-bar-height: ${height}px; --page-progress-bar-duration: ${duration}ms;`}
+			aria-hidden="true"
+			style={`--page-progress-bar-height: ${height}px`}
+			data-duration={duration}
 		/>
 
-		<script is:inline define:vars={{ enable }}>
-			if (!enable) {
-				const el = document.getElementById("page-progress-bar");
-			if (el) {el.remove();}
-			}
-
-			function setupProgressBar() {
-				if (!window.swup) {return;}
-
-				window.swup.hooks.on("visit:start", () => {
-					const bar = document.getElementById("page-progress-bar");
-					if (bar) {
-						bar.classList.remove("finishing", "done");
-						void bar.offsetWidth;
-						bar.classList.add("loading");
-					}
+		<script is:inline data-swup-ignore-script>
+			(() => {
+				const bar = document.getElementById("page-progress-bar");
+				if (!bar || !bar.animate) return;
+				let motion;
+				const limit = 0.95;
+				document.addEventListener("swup:visit:start", () => {
+					motion?.cancel();
+					motion = bar.animate(
+						[
+							{ transform: "scaleX(0)", opacity: 1 },
+							{ transform: `scaleX(${limit})`, opacity: 1 },
+						],
+						{
+							duration: Number(bar.dataset.duration) || 8000,
+							easing: "cubic-bezier(0.1, 0.05, 0.1, 1)",
+							fill: "forwards",
+						},
+					);
 				});
-
-				window.swup.hooks.on("visit:end", () => {
-					const bar = document.getElementById("page-progress-bar");
-					if (bar) {
-						bar.classList.remove("loading");
-						bar.classList.add("finishing");
-						setTimeout(() => {
-							bar.classList.remove("finishing");
-							bar.classList.add("done");
-							setTimeout(() => bar.classList.remove("done"), 300);
-						}, 200);
-					}
+				document.addEventListener("swup:visit:end", () => {
+					// Continue at the current eased position without measuring layout.
+					const progress = motion?.effect.getComputedTiming().progress ?? 0;
+					motion?.cancel();
+					motion = bar.animate([
+						{ transform: `scaleX(${limit * progress})`, opacity: 1, easing: "ease-out" },
+						{ transform: "scaleX(1)", opacity: 1, offset: 0.4 },
+						{ transform: "scaleX(1)", opacity: 0 },
+					], 500);
 				});
-			}
-
-			if (window.swup) {
-				setupProgressBar();
-			} else {
-				document.addEventListener("swup:enable", setupProgressBar);
-			}
+				document.addEventListener("swup:visit:abort", () => motion?.cancel());
+			})();
 		</script>
 	</>
 )}

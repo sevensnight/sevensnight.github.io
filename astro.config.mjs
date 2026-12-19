@@ -150,6 +150,12 @@ export default defineConfig({
 			containers: ["main"],
 			smoothScrolling: false, // 禁用平滑滚动以提升性能，避免与锚点导航冲突
 			cache: true,
+			// Keep the navigation engine and its plugins in one entry. Waiting
+			// for load + idle left early clicks to do a full page reload.
+			loadOnIdle: false,
+			// Only main is replaced. Our manager activates scripts in the new
+			// content, keeping the navbar, music and wallpaper listeners intact.
+			reloadScripts: false,
 			preload: false, // 禁用预加载以提升性能
 			accessibility: true,
 			updateHead: process.env.NODE_ENV === "production",
@@ -163,6 +169,19 @@ export default defineConfig({
 				return event.state?.url?.includes("#");
 			},
 		}),
+		{
+			name: "sevensnight-navigation",
+			hooks: {
+				"astro:config:setup"({ injectScript }) {
+					// Install our handlers in Swup's own entry. Even the first
+					// intercepted click must be able to start the incoming scripts.
+					injectScript("page", `
+						import { initSwupManager } from "/src/scripts/swup-manager.ts";
+						void initSwupManager();
+					`);
+				},
+			},
+		},
 		icon({
 			include: buildIconInclude(),
 		}),
@@ -359,6 +378,26 @@ export default defineConfig({
 		}),
 	},
 	vite: {
+		environments: {
+			client: {
+				build: {
+					rolldownOptions: {
+						output: {
+							codeSplitting: {
+								groups: [{
+									name: "site-shared",
+									// Shared utilities used by multiple startup scripts. Keep
+									// the article, gallery and audio features demand-loaded.
+									test: /[/\\]src[/\\](?:config|i18n|utils|constants|scripts|components[/\\]features[/\\]toc)[/\\].*\.ts$/,
+									tags: ["$initial"],
+									minShareCount: 2,
+								}],
+							},
+						},
+					},
+				},
+			},
+		},
 		plugins: [
 			tailwindcss(),
 			offlineSvelteIcons(),

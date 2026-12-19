@@ -15,6 +15,7 @@ import { ReadingTime, WordCount } from "@components/features/posts/atoms";
 import License from "@components/misc/License.astro";
 import Markdown from "@components/misc/Markdown.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import katexStyles from "@/styles/katex.css?url";
 import { renderPostContent } from "@utils/content-renderer";
 import { getRelatedPosts } from "@utils/content-utils";
 import { getPostPublicDescription } from "@utils/post-card-content";
@@ -130,6 +131,11 @@ const jsonLd = {
 	wordCount={remarkPluginFrontmatter.words}
 >
 	<Fragment slot="head">
+		{/* On narrow screens the article starts in the viewport. Let the
+		    browser discover its formula styles before reaching the body. */}
+		{!isEncrypted && entry.rendered?.html.includes('class="katex"') && (
+			<link rel="preload" as="style" href={katexStyles} media="(width < 1280px)" />
+		)}
 		{(shareImage || siteConfig.generateOgImages) && (
 			<>
 				<meta property="og:image:width" content={String(shareImage ? shareWidth : 1200)} />

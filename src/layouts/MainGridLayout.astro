@@ -1,7 +1,9 @@
 ---
+import ViewportImage from "@components/atoms/Image/ViewportImage.astro";
 import FloatingControls from "@components/control/FloatingControls.astro";
 import { SidebarTOC } from "@components/features/toc";
 import Banner from "@components/layout/Banner.astro";
+import { getBannerSlides } from "@components/layout/banner-slides";
 import RightSideBar from "@components/layout/RightSideBar.astro";
 import FullscreenWallpaper from "@components/misc/FullscreenWallpaper.astro";
 import IconifyLoader from "@components/misc/IconifyLoader.astro";
@@ -45,9 +47,6 @@ interface Props {
 	wordCount?: number;
 }
 
-// 获取 banner 图片
-const bannerImages = await getBannerImages(siteConfig);
-
 const {
 	title,
 	banner,
@@ -69,6 +68,7 @@ const hasBannerLink = !!siteConfig.banner.credit.url;
 
 // 检查是否为首页
 const isHomePage = Astro.url.pathname === "/" || Astro.url.pathname === "";
+const slides = getBannerSlides(await getBannerImages(siteConfig), isHomePage);
 const layoutVariant = postSlug ? "post" : isHomePage ? "home" : "default";
 // 手机端非首页不显示banner的CSS类
 const mobileNonHomeBannerClass = !isHomePage ? "mobile-hide-banner" : "";
@@ -138,8 +138,15 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 	<!-- 全局图标加载器 -->
 	<IconifyLoader />
 
+	<Fragment slot="head">
+		<slot name="head" />
+		{slides.carousel && siteConfig.wallpaperMode.defaultMode === "banner" &&
+			[slides.desktop[0], slides.mobile[0]].map((slide) =>
+				slide && slide.media !== "not all" && <ViewportImage preloadOnly {...slide} />
+			)}
+	</Fragment>
+
 	<!-- Navbar -->
-	<slot slot="head" name="head" />
 	<div
 		id="top-row"
 		class="z-50 pointer-events-none relative transition-all duration-700 max-w-(--layout-page-width) px-0 md:px-4 mx-auto"
@@ -155,7 +162,7 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 
 	<!-- Banner 组件 -->
 	<Banner
-		bannerImages={bannerImages}
+		slides={slides}
 		mobileNonHomeBannerClass={mobileNonHomeBannerClass}
 		showTextOverlay={isHomePage &&
 			(siteConfig.banner.homeText?.enable ?? false)}

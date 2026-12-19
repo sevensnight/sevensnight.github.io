@@ -33,6 +33,8 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 </div>
 
 <script>
+	import { mountOnPage } from "../../../scripts/page-scripts";
+
 	function initLayout() {
 		requestAnimationFrame(() => {
 			const postListContainer = document.getElementById(
@@ -117,62 +119,15 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 		}, 500);
 	}
 
-	window.addEventListener("layoutChange", (event: any) => {
-		if (event.detail?.layout) {
-			updatePostListLayout(event.detail.layout);
-		}
-	});
-
-	let resizeTimeout: number | undefined;
-	window.addEventListener("resize", () => {
-		clearTimeout(resizeTimeout);
-		resizeTimeout = window.setTimeout(() => {
-			if (window.innerWidth >= 769) {
-				const postListLayoutEnabled = document.documentElement.getAttribute("data-post-list-layout-enabled") !== "false";
-				const savedLayout = postListLayoutEnabled ? localStorage.getItem("postListLayout") : null;
-				const defaultLayout =
-					document
-						.getElementById("post-list-container")
-						?.getAttribute("data-default-layout") || "list";
-				updatePostListLayout(savedLayout || defaultLayout);
-			}
-		}, 100);
-	});
-
-	document.addEventListener("DOMContentLoaded", initLayout);
-	if (document.readyState !== "loading") {
+	mountOnPage("#post-list-container", (signal) => {
 		initLayout();
-	}
-
-	function setupSwupListeners() {
-		if ((window as any)._postListSwupListenerAttached) {
-			return;
-		}
-
-		function trySetupSwup() {
-			if (typeof window !== "undefined" && (window as any).swup) {
-				(window as any).swup.hooks.on("content:replace", initLayout);
-				(window as any)._postListSwupListenerAttached = true;
-				return true;
-			}
-			return false;
-		}
-
-		if (!trySetupSwup()) {
-			let retryCount = 0;
-			const retryInterval = setInterval(() => {
-				if (trySetupSwup() || ++retryCount >= 10) {
-					clearInterval(retryInterval);
-					if (retryCount >= 10) {
-						window.addEventListener("popstate", () =>
-							requestAnimationFrame(initLayout),
-						);
-					}
-				}
-			}, 100);
-		}
-	}
-	setTimeout(setupSwupListeners, 200);
+		window.addEventListener("layoutChange", (event) => {
+			const layout = (event as CustomEvent).detail?.layout;
+			if (layout) updatePostListLayout(layout);
+		}, { signal });
+		// Only the breakpoint changes the responsive list layout.
+		matchMedia("(min-width: 769px)").addEventListener("change", initLayout, { signal });
+	});
 
 	function publishLayoutInit() {
 		const container = document.getElementById("post-list-container");
@@ -185,7 +140,6 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 			);
 		}
 	}
-	setTimeout(publishLayoutInit, 150);
 </script>
 
 <style>
