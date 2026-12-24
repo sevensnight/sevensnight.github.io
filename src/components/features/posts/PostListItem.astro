@@ -33,6 +33,7 @@ const displayDate =
 
 <a
 	href={post.url ?? getPostUrl(post)}
+	data-preview-post={!post.data.encrypted && !post.data.draft && !post.data.hideHomeContent ? "" : undefined}
 	class="group flex items-center gap-3 px-3 py-3 -mx-1 rounded-lg transition-all hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.98]"
 >
 	<div

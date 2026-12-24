@@ -1,6 +1,10 @@
 ---
 import { Icon } from "astro-icon/components";
 
+interface Props {
+	canCompare: boolean;
+}
+
 const controls = [
 	["size", "正文字号", 90, 140, 5, 100],
 	["leading", "行距", 1.4, 2.3, 0.05, 1.75],
@@ -10,6 +14,12 @@ const controls = [
 ---
 
 <div class="reading-tools" data-pagefind-ignore>
+	{Astro.props.canCompare && (
+		<button type="button" data-compare aria-label="对照阅读" title="对照阅读" aria-expanded="false">
+			<Icon name="material-symbols:chrome-reader-mode-outline-rounded" />
+			<span>对照</span>
+		</button>
+	)}
 	<button type="button" data-reader="focus" aria-pressed="false" aria-label="专注阅读" title="专注阅读">
 		<Icon name="material-symbols:fullscreen-rounded" />
 		<span>专注</span>

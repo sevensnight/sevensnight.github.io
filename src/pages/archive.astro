@@ -1,5 +1,7 @@
 ---
 import ArchivePanel from "@components/features/archive/ArchivePanel.svelte";
+import SeriesNav from "@components/features/posts/SeriesNav.astro";
+import { collectSeries } from "@utils/post-series";
 import CategoryBar from "@components/features/posts/CategoryBar.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
@@ -33,5 +35,7 @@ const posts = sortedPostsList.map((post) => ({
 		import("../scripts/right-sidebar-layout.js");
 	</script>
 
-	<ArchivePanel sortedPosts={posts} client:load />
+	<ArchivePanel sortedPosts={posts} client:load>
+		{collectSeries(sortedPostsList).map(group => <SeriesNav group={group} />)}
+	</ArchivePanel>
 </MainGridLayout>

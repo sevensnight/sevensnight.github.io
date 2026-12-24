@@ -18,10 +18,13 @@ interface Props {
 
 const { playlist, currentIndex, isPlaying, show, onClose, onPlaySong }: Props =
 	$props();
-// The drawer displays at most five rows. Leave two more screens ready
-// without creating forty image and text nodes during the opening animation.
+// Grow short queues in pages as before. For long queues keep just the rows
+// around the viewport, including when restoring a track near the end.
 const pageSize = 16;
 let limit = $state(pageSize);
+let offset = $state(0);
+let stride = $state(0);
+let capacity = $state(64);
 let search = $state("");
 let favorites = $state.raw<ReadonlySet<string>>(new Set());
 let favoritesOnly = $state(false);
@@ -38,18 +41,27 @@ const keyword = $derived(search.trim().toLowerCase());
 // Always start with the approved queue. A stale favorite cannot reintroduce a removed track.
 const collection = $derived(favoritesOnly ? indexed.filter(({ key }) => favorites.has(key)) : indexed);
 const filtered = $derived(keyword ? collection.filter(({ text }) => text.includes(keyword)) : collection);
-const visible = $derived(filtered.slice(0, limit));
+const count = $derived(Math.min(filtered.length, limit));
+const start = $derived(Math.min(offset, Math.max(0, count - pageSize)));
+const end = $derived(Math.min(count, start + capacity));
+const visible = $derived(filtered.slice(start, end));
 
 onMount(() => {
 	favorites = readFavorites(favoritesKey);
+	// The compact queue keeps its search and scroll position behind the full player.
+	const syncLocal = () => {
+		favorites = readFavorites(favoritesKey);
+		temporary = hasTemporaryFavorites(favoritesKey);
+	};
 	const sync = (event: StorageEvent) => {
-		if (event.key === favoritesKey || event.key === null) {
-			favorites = readFavorites(favoritesKey);
-			temporary = hasTemporaryFavorites(favoritesKey);
-		}
+		if (event.key === favoritesKey || event.key === null) syncLocal();
 	};
 	window.addEventListener("storage", sync);
-	return () => window.removeEventListener("storage", sync);
+	window.addEventListener("music:favorites", syncLocal);
+	return () => {
+		window.removeEventListener("storage", sync);
+		window.removeEventListener("music:favorites", syncLocal);
+	};
 });
 
 async function toggleFavorite(key: string, row: number) {
@@ -58,6 +70,7 @@ async function toggleFavorite(key: string, row: number) {
 	else next.add(key);
 	favorites = next;
 	temporary = !saveFavorites(favoritesKey, next);
+	window.dispatchEvent(new Event("music:favorites"));
 	if (favoritesOnly) {
 		await tick();
 		if (!panel) return;
@@ -70,23 +83,59 @@ async function toggleFavorite(key: string, row: number) {
 }
 
 function resetList() {
+	offset = 0;
 	limit = pageSize;
 	panel.scrollTop = 0;
 }
 
-// Search the entire approved queue, but mount covers only as the list scrolls.
+function measure() {
+	const row = panel?.querySelector<HTMLElement>(".queue-row");
+	const next = row?.nextElementSibling;
+	if (!row || !next?.matches(".queue-row")) return;
+	const step = next.getBoundingClientRect().top - row.getBoundingClientRect().top;
+	if (step <= 0) return;
+	stride = step;
+	capacity = Math.max(64, Math.ceil(panel.clientHeight / step) + 2 * pageSize);
+}
+
+function trackSize(node: HTMLElement) {
+	const observer = new ResizeObserver(() => {
+		measure();
+		showMore();
+	});
+	observer.observe(node);
+	return { destroy: () => observer.disconnect() };
+}
+
 function showMore() {
-	if (limit < filtered.length && panel.scrollHeight - panel.scrollTop - panel.clientHeight < 320) {
+	if (!panel?.isConnected) return;
+	const { scrollHeight, scrollTop, clientHeight } = panel;
+	if (limit < filtered.length && scrollHeight - scrollTop - clientHeight < 320) {
 		limit += pageSize;
+	}
+	if (!stride || count <= capacity) {
+		offset = 0;
+		return;
+	}
+	const top = Math.floor(scrollTop / stride);
+	const bottom = Math.ceil((scrollTop + clientHeight) / stride);
+	if ((start && top < start + 5) || (end < count && bottom > end - 5)) {
+		offset = Math.max(0, top - pageSize);
 	}
 }
 
 async function locate() {
-	limit = Math.max(pageSize, currentIndex + 6);
 	search = "";
 	favoritesOnly = false;
 	await tick();
-	if (currentIndex === 0 && panel) {
+	if (!panel?.isConnected) return;
+	measure();
+	const padding = Math.max(6, Math.ceil(panel.clientHeight / (stride || 48) / 2) + 2);
+	limit = Math.max(pageSize, currentIndex + padding + 1);
+	offset = stride && limit > capacity ? Math.max(0, currentIndex - Math.max(pageSize, padding)) : 0;
+	await tick();
+	if (!panel?.isConnected) return;
+	if (currentIndex === 0) {
 		panel.scrollTop = 0;
 		return;
 	}
@@ -129,13 +178,16 @@ $effect(() => {
 			</p>
 		{/if}
 		<div
-			class="playlist-content" bind:this={panel} onscroll={showMore}
+			class="playlist-content" bind:this={panel} use:trackSize onscroll={showMore}
 			role="list"
 			aria-label={favoritesOnly ? "收藏的歌曲" : "歌单"}
 		>
+			{#if start}<div class="gap" aria-hidden="true" style:height={start * stride + "px"}></div>{/if}
 			{#each visible as { song, index, key }, row (index)}
 				<TrackListItem
 					{song}
+					position={start + row + 1}
+					total={filtered.length}
 					isCurrent={index === currentIndex}
 					{isPlaying}
 					isFavorite={favorites.has(key)}
@@ -143,6 +195,7 @@ $effect(() => {
 					onclick={() => onPlaySong(index)}
 				/>
 			{/each}
+			{#if end < count}<div class="gap" aria-hidden="true" style:height={(count - end) * stride + "px"}></div>{/if}
 		</div>
 	</div>
 	{/if}
@@ -188,6 +241,7 @@ $effect(() => {
 	}
 	.playlist-content {
 		overscroll-behavior: contain;
+		overflow-anchor: none;
 		overflow-y: auto;
 		max-height: min(15rem, 25dvh);
 		padding-right: 0.25rem;
@@ -202,4 +256,5 @@ $effect(() => {
 	.playlist-content::-webkit-scrollbar {
 		display: none;
 	}
+	.gap { flex: none; margin-bottom: -.25rem; pointer-events: none; }
 </style>

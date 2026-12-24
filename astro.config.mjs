@@ -248,6 +248,13 @@ export default defineConfig({
 		}),
 		svelte({
 			preprocess: vitePreprocess(),
+			// These views are mounted only by dynamic client imports. Ship their
+			// scoped styles in the same lazy chunks, outside Astro's page CSS.
+			dynamicCompileOptions({ filename }) {
+				if (/[\\/](MusicStage|Lyrics|ReferencePane)\.svelte$/.test(filename)) {
+					return { css: "injected" };
+				}
+			},
 		}),
 		{
 			name: "sevensnight-indexable-pages",
@@ -401,6 +408,27 @@ export default defineConfig({
 		plugins: [
 			tailwindcss(),
 			offlineSvelteIcons(),
+			{
+				name: "sevensnight-preview-hue",
+				apply: "serve",
+				configureServer(server) {
+					server.ws.on("sn:preview-hue", (value) => {
+						if (!Number.isInteger(value?.hue) || value.hue < 0 || value.hue > 360 ||
+							!Number.isSafeInteger(value.time)) return;
+						// The browser stays on Vite's own socket. No editor connection
+						// is attempted by a visitor of the published static site.
+						void fetch("http://127.0.0.1:4399/preview-hue", {
+							method: "POST",
+							headers: {
+								"X-SN-Preview-Hue": String(value.hue),
+								"X-SN-Preview-Time": String(value.time),
+							},
+							redirect: "error",
+							signal: AbortSignal.timeout(800),
+						}).catch(() => { /* The optional editor is not running. */ });
+					});
+				},
+			},
 			{
 				// 静态站点只发布一种界面语言，开发服务器和构建脚本仍能查询完整词典。
 				name: "mizuki-browser-locale",

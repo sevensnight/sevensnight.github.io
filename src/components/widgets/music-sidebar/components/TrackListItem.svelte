@@ -7,6 +7,8 @@ import type { Song } from "../../music-player/types";
 
 interface Props {
 	song: Song;
+	position?: number;
+	total?: number;
 	isCurrent: boolean;
 	isPlaying: boolean;
 	isFavorite: boolean;
@@ -14,10 +16,10 @@ interface Props {
 	onclick: () => void;
 }
 
-const { song, isCurrent, isPlaying, isFavorite, onFavorite, onclick }: Props = $props();
+const { song, position, total, isCurrent, isPlaying, isFavorite, onFavorite, onclick }: Props = $props();
 </script>
 
-<div class="queue-row" role="listitem">
+<div class="queue-row" role="listitem" aria-posinset={position} aria-setsize={total}>
 	<button
 		type="button"
 		class="track-list-item"

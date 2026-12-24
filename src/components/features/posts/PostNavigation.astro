@@ -31,6 +31,7 @@ const onlyOneButton = (prevUrl && !nextUrl) || (!prevUrl && nextUrl);
 		prevUrl && (
 			<a
 				href={prevUrl}
+				data-preview-post
 				class="w-full font-bold overflow-hidden active:scale-95"
 			>
 				<div class="btn-card rounded-2xl w-full h-15 max-w-full px-4 flex items-center justify-start! gap-4">
@@ -50,6 +51,7 @@ const onlyOneButton = (prevUrl && !nextUrl) || (!prevUrl && nextUrl);
 		nextUrl && (
 			<a
 				href={nextUrl}
+				data-preview-post
 				class="w-full font-bold overflow-hidden active:scale-95"
 			>
 				<div class="btn-card rounded-2xl w-full h-15 max-w-full px-4 flex items-center justify-end! gap-4">

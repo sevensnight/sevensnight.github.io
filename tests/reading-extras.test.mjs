@@ -11,6 +11,47 @@ import {
 	unfinishedPosts,
 } from "../src/scripts/reading-position.ts";
 import { markdownRows } from "../src/utils/table-markdown.ts";
+import { halfYear } from "../src/components/features/archive/calendar.ts";
+import { collectSeries, seriesFor, seriesWindow } from "../src/utils/post-series.ts";
+
+test("写作日历在闰年、跨半年和跨年时不重叠，不丢失同日文章", () => {
+	const days = new Map([
+		["2023-12-31", ["old"]], ["2024-01-01", ["a"]], ["2024-02-29", ["b", "c"]],
+		["2024-06-30", ["d"]], ["2024-07-01", ["e"]], ["2024-12-31", ["f"]], ["2025-01-01", ["g"]],
+	]);
+	const a = halfYear(2024, 0, days);
+	const b = halfYear(2024, 6, days);
+	assert.equal(a.offset, 0);
+	assert.deepEqual(a.cells.map(item => [item.column, item.row]), [[0, 0], [8, 3], [25, 6]]);
+	assert.equal(a.cells[1].entries.length, 2);
+	assert.deepEqual(b.cells.map(item => [item.column, item.row]), [[0, 0], [26, 1]]);
+	assert.equal(b.tail, 5);
+	for (const year of [2023, 2024, 2025, 2026, 2027, 2028, 2100]) {
+		const count = [0, 6].map(month => halfYear(year, month, days))
+			.reduce((sum, grid) => sum + grid.columns * 7 - grid.offset - grid.tail, 0);
+		assert.equal(count, (Date.UTC(year + 1, 0) - Date.UTC(year, 0)) / 86400000);
+	}
+});
+
+test("系列顺序优先，未指定时按发布日期排列，草稿和受保护文章除外", () => {
+	const entry = (id, day, data = {}) => ({
+		id, url: "/" + id + "/", data: { title: id, published: new Date(2025, 0, day), series: "旅行", ...data },
+	});
+	const [group] = collectSeries([
+		entry("a", 3), entry("b", 4, { seriesOrder: 1 }), entry("c", 1, { seriesOrder: 2 }),
+		entry("d", 1), entry("secret", 2, { encrypted: true }), entry("draft", 3, { draft: true }),
+		entry("skip", 4, { series: "" }),
+	]);
+	assert.deepEqual(group.items.map(item => item.id), ["b", "c", "d", "a"]);
+	assert.equal(seriesFor(entry("optout", 1, { permalink: "IDEKCTF2025-wp", series: "" })), undefined);
+	for (let size = 1; size < 32; size++) {
+		for (let index = 0; index < size; index++) {
+			const { start, end } = seriesWindow(size, index);
+			assert.equal(end - start, Math.min(size, 7));
+			assert.ok(start >= 0 && start <= index && end > index && end <= size);
+		}
+	}
+});
 
 function storage(t, name) {
 	const previous = Object.getOwnPropertyDescriptor(globalThis, name);

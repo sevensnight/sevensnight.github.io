@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 IMAGES = (
     "public/images/Cryptography Knowledge Overview/Pasted image 20250731163548.png",
     "public/images/Cryptography Knowledge Overview/Pasted image 20250801203401.png",

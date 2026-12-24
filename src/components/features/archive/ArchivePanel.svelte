@@ -5,10 +5,11 @@ import { i18n } from "@i18n/translation";
 import { requestResume, unfinishedPosts } from "@/scripts/reading-position";
 import { formatDateToYYYYMMDD, getPostDateParts } from "@utils/date-utils";
 import { comparePublishedDatesDescending } from "@utils/post-date-utils";
-import { onMount } from "svelte";
+import { onMount, type Snippet } from "svelte";
+import WritingHeatmap from "./WritingHeatmap.svelte";
 import type { ArchivePanelProps, Group, Post } from "./types";
 
-const { sortedPosts }: ArchivePanelProps = $props();
+const { sortedPosts, children }: ArchivePanelProps & { children?: Snippet } = $props();
 let search = $state("");
 let showReading = $state(false);
 let recent = $state.raw<ReturnType<typeof unfinishedPosts<Post>>>([]);
@@ -107,7 +108,12 @@ const groups: Group[] = $derived.by(() => {
 });
 </script>
 
-<div class="card-base px-8 py-6">
+<div class="card-base px-4 sm:px-8 py-6">
+	<WritingHeatmap {groups} />
+	{#if groups.reduce((total, group) => total + group.posts.length, 0) === sortedPosts.length}
+		{@render children?.()}
+	{/if}
+	{#if !groups.length}<p class="text-60 py-3 text-center">这个筛选条件下还没有文章</p>{/if}
 	{#each groups as group, index (group.year)}
 		<div>
 			<div class="flex flex-row w-full items-center h-15">
@@ -163,6 +169,7 @@ const groups: Group[] = $derived.by(() => {
 				<a
 					href={post.url || `/posts/${post.id}/`}
 					aria-label={post.data.title}
+					data-preview-post={post.canResume ? "" : undefined}
 					class="group btn-plain block! h-10 w-full rounded-lg hover:text-[initial]"
 				>
 					<div

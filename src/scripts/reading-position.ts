@@ -139,10 +139,19 @@ export function paintCardProgress() {
 			.pathname;
 		const saved = readPosition(path);
 		progress.hidden = !saved;
+		const label = progress.previousElementSibling;
+		if (label?.hasAttribute("data-series-progress")) {
+			label.textContent = !saved ? "" : saved.percent === 100 ? "已读完" : saved.percent + "%";
+		}
 		if (!saved) continue;
 		progress.value = saved.percent;
 		progress.title =
 			saved.percent === 100 ? "已读完" : "上次读到 " + saved.percent + "%";
 		progress.setAttribute("aria-label", progress.title);
+	}
+	for (const series of document.querySelectorAll(".post-series")) {
+		const label = series.querySelector(".series-read");
+		const finished = series.querySelectorAll('progress[value="100"]:not([hidden])').length;
+		if (label) label.textContent = finished ? "已读完 " + finished + " 篇" : "";
 	}
 }

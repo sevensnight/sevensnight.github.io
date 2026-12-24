@@ -37,8 +37,10 @@ pnpm-debug.log*
 # Large zip files
 *.zip
 
-# macOS-specific files
+# Local system files and Python caches
 .DS_Store
+desktop.ini
+__pycache__/
 
 .vercel
 

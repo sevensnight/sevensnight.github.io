@@ -1,0 +1,107 @@
+---
+import { Icon } from "astro-icon/components";
+import { seriesWindow, type PostSeries } from "@utils/post-series";
+
+interface Props {
+	group: PostSeries;
+	currentId?: string;
+}
+const { group: { name, items }, currentId } = Astro.props;
+const current = items.findIndex(item => item.id === currentId);
+const previous = items[current - 1];
+const next = items[current + 1];
+const { start, end } = seriesWindow(items.length, current);
+---
+<nav class="post-series" class:list={{ "series-index": !currentId }} data-pagefind-ignore aria-label={name}>
+	<details>
+		<summary>
+			<Icon name="material-symbols:collections-bookmark-rounded" />
+			<strong>{name}</strong>
+			<span class="series-counter">{current >= 0 ? `第 ${current + 1} / ${items.length} 篇` : `共 ${items.length} 篇`}</span>
+			<span class="series-read"></span>
+			<Icon name="material-symbols:expand-more-rounded" />
+		</summary>
+		<div class="series-list">
+			{items.map((item, index) => (
+				<a href={item.url} aria-current={index === current ? "page" : undefined}
+					class:list={{ outside: current >= 0 && (index < start || index >= end) }}>
+					<span>{String(index + 1).padStart(2, "0")}</span>
+					<span>{item.title}</span>
+					<small data-series-progress={index === current ? undefined : ""}>{index === current ? "本篇" : ""}</small>
+					<progress data-post-progress={item.url} max="100" hidden></progress>
+				</a>
+			))}
+			{current >= 0 && items.length > 7 && (
+				<label><input type="checkbox" /> 显示全部 {items.length} 篇</label>
+			)}
+		</div>
+	</details>
+	{current >= 0 && (
+		<div class="series-step">
+			{previous && <a href={previous.url} title={previous.title} aria-label={"系列上一篇 " + previous.title}>
+				<Icon name="material-symbols:chevron-left-rounded" />
+			</a>}
+			{next && <a href={next.url} title={next.title} aria-label={"系列下一篇 " + next.title}>
+				<Icon name="material-symbols:chevron-right-rounded" />
+			</a>}
+		</div>
+	)}
+</nav>
+
+<style>
+	.post-series {
+		position: relative;
+		margin: 0 0 1.15rem;
+		padding: .35rem .65rem;
+		background: var(--btn-plain-bg-hover);
+		border-radius: 1rem;
+		color: var(--btn-content);
+	}
+	.series-index { margin: .45rem 0; }
+	summary, .series-list a, .series-step, .series-step a, label {
+		display: flex;
+		align-items: center;
+		gap: .6rem;
+	}
+	summary {
+		list-style: none;
+		cursor: pointer;
+		min-height: 2.45rem;
+		padding: 0 .3rem;
+		font-size: .96rem;
+	}
+	summary::-webkit-details-marker { display: none; }
+	.post-series:has(.series-step) summary { margin-right: 4.85rem; }
+	summary strong, .series-list a span:nth-child(2) {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	summary :global(svg), .series-step :global(svg) { font-size: 1.25rem; flex: none; }
+	summary :global(svg:last-child) { margin-left: auto; }
+	details[open] summary :global(svg:last-child) { transform: rotate(180deg); }
+	.series-counter, .series-read, .series-list small { font-size: .85rem; white-space: nowrap; }
+	.series-counter, .series-list a span:first-child { color: var(--content-meta); }
+	.series-list { padding: .3rem 0; }
+	.series-list a {
+		position: relative;
+		overflow: hidden;
+		border-radius: .6rem;
+		padding: .55rem .7rem;
+		color: var(--content-main);
+		font-size: .92rem;
+	}
+	.series-list small { margin-left: auto; color: var(--btn-content); }
+	.series-list a:is(:hover, [aria-current]), .series-step a:hover { background: var(--card-bg); color: var(--btn-content); }
+	.series-list progress[data-post-progress] { height: 2px; }
+	.series-list:not(:has(input:checked)) .outside { display: none; }
+	label { justify-content: center; font-size: .86rem; padding: .5rem; cursor: pointer; }
+	input { accent-color: var(--primary); }
+	.series-step { position: absolute; right: .5rem; top: .35rem; gap: .1rem; }
+	.series-step a { justify-content: center; width: 2.3rem; height: 2.45rem; border-radius: .7rem; }
+	@media (width < 700px) {
+		summary { gap: .35rem; font-size: .87rem; }
+		.series-read, summary :global(svg:first-child) { display: none; }
+		.series-counter { font-size: .77rem; }
+	}
+</style>

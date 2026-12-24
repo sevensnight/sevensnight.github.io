@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN" data-site-theme='__SITE_THEME__'>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+	<meta name="editor-token" content="__EDITOR_TOKEN__">
+	<title>博客管理 · SevensNight</title>
+	<link rel="icon" href="/avatar.png">
+	<link rel="modulepreload" href="/admin.js">
+	<script src="/palette.js"></script>
+	<link rel="stylesheet" href="/style.css">
+	<script type="module" src="/admin.js"></script>
+</head>
+<body>
+	<aside id="sidebar">
+		<div class="brand">
+			<img src="/avatar.png" width="42" height="42" alt="">
+			<div><b>SevensNight</b><small>One Magic Cottage</small></div>
+			<button id="dismiss" type="button" class="square" aria-label="关闭导航">
+				<svg aria-hidden="true"><use href="/icons.svg#close"></use></svg>
+			</button>
+		</div>
+		<nav aria-label="管理功能"></nav>
+		<div class="scenery" aria-hidden="true"></div>
+	</aside>
+	<div id="shade" hidden></div>
+	<div class="workspace">
+		<header class="appbar">
+			<button id="menu" type="button" class="square" aria-label="侧边导航" aria-controls="sidebar"></button>
+			<div id="path"></div>
+			<span class="mobile-brand">SevensNight</span>
+			<div class="local" title="保存只会更新本机文件，推送后才会上线"><i></i>本地模式</div>
+			<a class="visit" href="https://sevensnight.github.io/" target="_blank" rel="noreferrer" aria-label="打开线上博客" title="查看博客"><span>查看博客</span><svg aria-hidden="true"><use href="/icons.svg#north-east"></use></svg></a>
+			<button type="button" id="palette" class="square" popovertarget="hue-panel" aria-label="主题色" title="主题色"><span></span></button>
+			<div class="appearance" role="group" aria-label="界面外观"></div>
+		</header>
+		<main id="screen" tabindex="-1"><p class="loading" role="status">正在读取本地文章…</p></main>
+	</div>
+	<section id="hue-panel" popover aria-label="主题色">
+		<header><h2>主题色</h2><output for="hue"></output></header>
+		<input type="range" id="hue" min="0" max="360" step="5" aria-label="后台色相">
+		<div class="color-info"><span id="color-source"></span><button id="reset-hue" type="button">恢复默认</button></div>
+		<div class="color-links">
+			<p id="sync-note" role="status">从这里打开博客，即可同步主题色。</p>
+			<div><button id="pair-preview" class="secondary" type="button">本地预览<svg aria-hidden="true"><use href="/icons.svg#north-east"></use></svg></button><button id="pair-site" class="secondary" type="button">线上博客<svg aria-hidden="true"><use href="/icons.svg#north-east"></use></svg></button></div>
+		</div>
+	</section>
+	<div id="toast" role="status" hidden></div>
+</body>
+</html>

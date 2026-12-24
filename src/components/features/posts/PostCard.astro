@@ -69,6 +69,7 @@ const homeContent = getPostHomeContent(
 		<a
 			href={url}
 			data-post-link
+			data-preview-post={!encrypted && !hideHomeContent ? "" : undefined}
 			data-post-category={category || undefined}
 			data-post-pinned={pinned ? "true" : undefined}
 			class="transition group w-full block font-bold mb-3 text-3xl text-90

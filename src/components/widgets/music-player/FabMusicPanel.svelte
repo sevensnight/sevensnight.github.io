@@ -8,7 +8,6 @@ import SidebarCover from "../music-sidebar/components/SidebarCover.svelte";
 import SidebarPlaylist from "../music-sidebar/components/SidebarPlaylist.svelte";
 import SidebarProgress from "../music-sidebar/components/SidebarProgress.svelte";
 import SidebarTrackInfo from "../music-sidebar/components/SidebarTrackInfo.svelte";
-import Lyrics from "./Lyrics.svelte";
 
 let state = $state.raw(musicPlayerStore.getState());
 const officialId = !musicPlayerConfig.freeOnly && musicPlayerConfig.mode === "meting" && musicPlayerConfig.server === "netease" &&
@@ -18,6 +17,24 @@ let drawer = $state<"queue" | "lyrics" | null>(null);
 let mode = $derived(state.isShuffled ? "随机播放" : ["顺序播放", "单曲循环", "列表循环"][state.isRepeating]);
 let announcement = $state("");
 let announcementTimer: ReturnType<typeof setTimeout>;
+let Stage = $state.raw<typeof import("./MusicStage.svelte").default>();
+let immersive = $state(false);
+let opening = $state(false);
+
+async function openStage() {
+	if (opening) return;
+	opening = true;
+	try {
+		Stage ??= (await import("./MusicStage.svelte")).default;
+		immersive = true;
+	} catch {
+		announcement = "加载失败，请重试";
+		clearTimeout(announcementTimer);
+		announcementTimer = setTimeout(() => announcement = "", 2500);
+	} finally {
+		opening = false;
+	}
+}
 
 function changeMode() {
 	musicPlayerStore.toggleMode();
@@ -26,7 +43,7 @@ function changeMode() {
 	announcementTimer = setTimeout(() => announcement = "", 1500);
 }
 
-function escape(event: KeyboardEvent) {
+function onEscape(event: KeyboardEvent) {
 	if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open],.fancybox__container,#search-panel:not([inert]),.floating-toc-panel.show")) return;
 	if (event.target instanceof HTMLInputElement && event.target.type === "search" && event.target.value) return;
 	event.preventDefault();
@@ -43,11 +60,11 @@ function escape(event: KeyboardEvent) {
 
 onMount(() => {
 	const unsubscribe = musicPlayerStore.subscribe(next => { state = next; });
-	document.addEventListener("keydown", escape);
+	document.addEventListener("keydown", onEscape);
 	return () => {
 		clearTimeout(announcementTimer);
 		unsubscribe();
-		document.removeEventListener("keydown", escape);
+		document.removeEventListener("keydown", onEscape);
 	};
 });
 </script>
@@ -78,7 +95,11 @@ onMount(() => {
 		</div>
 	{:else}
 	<div class="fab-music-header">
-		<SidebarCover currentSong={state.currentSong} isPlaying={state.isPlaying} isLoading={state.isLoading} />
+		<button type="button" class="stage-trigger" aria-label="打开沉浸播放器" title="打开沉浸播放器"
+			aria-haspopup="dialog" aria-busy={opening} onclick={openStage} disabled={!state.currentSong.url}>
+			<SidebarCover currentSong={state.currentSong} isPlaying={state.isPlaying} isLoading={state.isLoading} />
+			<span><Icon icon="material-symbols:open-in-full-rounded" /></span>
+		</button>
 		<SidebarTrackInfo
 			currentSong={state.currentSong} currentTime={state.currentTime} duration={state.duration}
 			volume={state.volume} isMuted={state.isMuted} onToggleMute={() => musicPlayerStore.toggleMute()}
@@ -113,13 +134,23 @@ onMount(() => {
 			playlist={state.playlist} currentIndex={state.currentIndex} isPlaying={state.isPlaying}
 			show={true} onClose={() => drawer = null} onPlaySong={index => musicPlayerStore.playIndex(index)}
 		/>
-	{:else if drawer === "lyrics"}
+	{:else if drawer === "lyrics" && !immersive}
 		<div class="lyrics-drawer">
-			<Lyrics source={state.currentSong.lyrics ?? ""} time={state.currentTime} onSeek={time => musicPlayerStore.seek(time)} />
+			{#await import("./Lyrics.svelte")}
+				<p class="text-center text-sm" role="status">正在加载歌词…</p>
+			{:then { default: Lyrics }}
+				<Lyrics source={state.currentSong.lyrics ?? ""} time={state.currentTime} onSeek={time => musicPlayerStore.seek(time)} />
+			{:catch}
+				<p class="text-center text-sm" role="status">歌词面板暂时无法打开，请重新打开重试</p>
+			{/await}
 		</div>
 	{/if}
 	{/if}
 </section>
+
+{#if immersive && Stage}
+	<Stage {state} {mode} onClose={() => immersive = false} />
+{/if}
 
 <style>
 	.fab-music-panel {
@@ -138,6 +169,22 @@ onMount(() => {
 	}
 	:global(.dark) .fab-music-panel { box-shadow: 0 18px 50px #0006; }
 	.fab-music-header { display: flex; align-items: center; gap: .9rem; margin-bottom: .35rem; }
+	.stage-trigger { position: relative; flex: none; border-radius: 50%; }
+	.stage-trigger span {
+		position: absolute;
+		bottom: -.12rem;
+		right: -.15rem;
+		width: 1.45rem;
+		height: 1.45rem;
+		display: grid;
+		place-items: center;
+		background: var(--btn-regular-bg);
+		color: var(--btn-content);
+		border: 2px solid var(--card-bg);
+		border-radius: .55rem;
+		font-size: .94rem;
+	}
+	.stage-trigger:is(:hover, :focus-visible) span { background: var(--primary); color: var(--card-bg); }
 	.missing-queue { display: grid; gap: .75rem; font-size: .87rem; }
 	.missing-queue strong { font-size: 1rem; }
 	.missing-queue iframe { width: 100%; border: 0; height: 340px; border-radius: .6rem; }

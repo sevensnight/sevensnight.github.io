@@ -11,6 +11,7 @@
     "private:pack": "node scripts/private-post.mjs pack",
     "private:restore": "node scripts/private-post.mjs restore",
     "dev": "node scripts/private-post.mjs prepare && astro dev",
+    "admin": "node --experimental-strip-types scripts/admin/server.mjs",
     "start": "node scripts/private-post.mjs prepare && astro dev",
     "check": "astro check",
     "update-anime": "node scripts/update-anime.mjs",

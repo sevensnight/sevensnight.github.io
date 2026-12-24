@@ -14,10 +14,10 @@ export interface FriendItem {
 export const friendsData: FriendItem[] = [
 	{
 		id: 1,
-		title: "Knight",
+		title: "yuyangQ",
 		imgurl: "/assets/friends/y1.jpg",
 		desc: "实力超群，思路凌厉、操作稳健，貌若冷峻，心实热忱",
-		siteurl: "https://github.com/",
+		siteurl: "https://yuyangq233-arch.github.io/",
 		tags: ["Pwn", "Reverse", "Web"],
 	},
 	{

@@ -20,7 +20,9 @@ import mathItalicFont from "katex/dist/fonts/KaTeX_Math-Italic.woff2?url";
 import codeStyles from "@/styles/expressive-code.css?url";
 import katexStyles from "@/styles/katex.css?url";
 import { renderPostContent } from "@utils/content-renderer";
-import { getRelatedPosts } from "@utils/content-utils";
+import { getRelatedPosts, getSortedPostsList } from "@utils/content-utils";
+import { collectSeries, seriesFor } from "@utils/post-series";
+import SeriesNav from "./SeriesNav.astro";
 import { getPostPublicDescription } from "@utils/post-card-content";
 import { resolvePostCoverSource } from "@utils/post-cover-source";
 import ReadingTools from "./ReadingTools.astro";
@@ -88,6 +90,8 @@ const posterAvatarUrl = (await resolveImageMetadata(profileConfig.avatar ?? ""))
 
 // 判断是否为加密文章
 const isEncrypted = entry.data.encrypted;
+const membership = seriesFor(entry);
+const series = membership && collectSeries(await getSortedPostsList()).find(group => group.name === membership.name);
 const isLongArticle = !isEncrypted && headings.length >= 20;
 const publicMarkup = isEncrypted ? "" : entry.rendered?.html ?? "";
 const hasMath = publicMarkup.includes('class="katex"');
@@ -206,7 +210,7 @@ const jsonLd = {
 						variant="card"
 					/>
 				</div>
-				<ReadingTools />
+				<ReadingTools canCompare={!isEncrypted && !entry.data.draft && !entry.data.hideHomeContent} />
 			</div>
 			<div class="reading-resume" hidden data-pagefind-ignore>
 				<span></span>
@@ -253,6 +257,8 @@ const jsonLd = {
 					)
 				}
 			</div>
+
+			{series && <SeriesNav group={series} currentId={entry.id} />}
 
 			<!-- always show cover as long as it has one -->
 

@@ -119,6 +119,7 @@ const hasAnyContent = $derived(
 
 let hue = $state(getHue());
 const defaultHue = getDefaultHue();
+let sendEditorHue: ((value: number) => void) | undefined;
 let wallpaperMode = $state(defaultWallpaperMode as WALLPAPER_MODE);
 let currentLayout = $state(defaultLayout);
 let overlayOpacity = $state(getDefaultOverlayOpacity());
@@ -266,6 +267,33 @@ function checkMobile() {
 }
 
 onMount(() => {
+	// Only tabs explicitly opened through the editor's theme control pair up.
+	// A normal blog visit has no cross-window listeners or loopback requests.
+	if (location.hash !== "#sn-link-color") return;
+	history.replaceState(history.state, "", location.pathname + location.search);
+	const editor = "http://127.0.0.1:4399";
+	const connect = (event: MessageEvent) => {
+		if (event.origin !== editor || event.data !== "sn:link-color" || !event.source) return;
+		const target = event.source as Window;
+		sendEditorHue = (value) => target.postMessage({ type: "sn:color", hue: value }, editor);
+		sendEditorHue(getHue());
+		window.removeEventListener("message", connect);
+	};
+	const sync = (event: StorageEvent) => {
+		if (event.storageArea === localStorage && (event.key === "hue" || event.key === null)) {
+			sendEditorHue?.(getHue());
+		}
+	};
+	window.addEventListener("message", connect);
+	window.addEventListener("storage", sync);
+	return () => {
+		window.removeEventListener("message", connect);
+		window.removeEventListener("storage", sync);
+		sendEditorHue = undefined;
+	};
+});
+
+onMount(() => {
 	const stopCarousel = watchCarouselMode((mode) => { carouselMode = mode; });
 	wallpaperMode = getStoredWallpaperMode();
 	overlayOpacity = getStoredOverlayOpacity();
@@ -312,6 +340,13 @@ onMount(() => {
 $effect(() => {
 	if (hue || hue === 0) {
 		setHue(hue);
+		sendEditorHue?.(hue);
+		if (import.meta.env.DEV && import.meta.hot && ["localhost", "127.0.0.1"].includes(location.hostname)) {
+			// Keep the interaction time so a delayed preview cannot undo a newer reset.
+			const next = { hue, time: Date.now() };
+			const timer = setTimeout(() => import.meta.hot?.send("sn:preview-hue", next), 120);
+			return () => clearTimeout(timer);
+		}
 	}
 });
 
