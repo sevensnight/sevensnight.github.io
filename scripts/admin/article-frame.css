@@ -1,0 +1,33 @@
+@font-face { font-family: "Candy Beans"; src: url("/brand.woff2"); font-weight: 800; font-display: swap; unicode-range: U+0020-007E; }
+@font-face { font-family: "龚帆乐淘体"; src: url("/article-cjk.woff2"); font-weight: 400 900; font-display: swap; }
+html:root {
+	--font-sans: "Candy Beans", "龚帆乐淘体", "Microsoft YaHei UI", sans-serif;
+	--font-jetbrains-mono: "Cascadia Mono", Consolas;
+	--primary: oklch(.7 .14 var(--hue));
+	--codeblock-bg: light-dark(oklch(.97 .009 var(--hue)), oklch(.22 .017 var(--hue)));
+	color-scheme: light;
+	color: light-dark(#252837,#e8edf5);
+	font-size: 16px;
+	scrollbar-width: thin;
+	overflow: auto;
+	background: transparent;
+}
+html:root.dark { color-scheme: dark; --primary: oklch(.75 .14 var(--hue)); }
+html body { background: transparent; margin: 0; font-family: var(--font-sans); padding: 1px 12px 24vh; color: inherit; }
+body article.custom-md { width: 100%; max-width: none; overflow-wrap: anywhere; color: inherit; line-height: 1.85; }
+article.custom-md > :first-child, article.custom-md :first-child > :first-child { margin-block-start: 0; }
+article :where(h2,h3) { border-inline-start: 4px solid var(--primary); padding-inline-start: .5em; }
+article :where(.anchor,.copy-btn-icon,.hidden,.copy-btn) { display: none !important; }
+article :where(blockquote,.offline-image) { margin-inline: 0; padding: .75em 1em; background: var(--codeblock-bg); border-radius: .8em; }
+article.custom-md blockquote::before { top: .35rem; height: calc(100% - .7rem); }
+article.custom-md blockquote > :last-child { margin-bottom: 0; }
+article :where(.bdm-title,a) { color: var(--primary); }
+article :where(.image-grid) { display: grid; grid-template-columns: repeat(var(--image-grid-columns,2),minmax(0,1fr)); gap: 8px; }
+article :where(figure) { margin: 0; }
+article img { max-width: 100%; height: auto; border-radius: .65em; }
+article img[hidden] { display: none; }
+article .katex-display { overflow: auto; }
+article .expressive-code { margin-block: 1.3rem; }
+article [data-source-offset] { cursor: text; }
+article [data-source-offset]:hover:not(:has([data-source-offset]:hover)) { text-decoration-color: var(--primary); }
+article .offline-image { display: block; color: inherit; font-size: .875em; }

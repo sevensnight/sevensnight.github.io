@@ -472,3 +472,21 @@
 @media (prefers-reduced-motion: reduce) {
 	.expressive-code.auto-collapsible .frame pre { transition: none; }
 }
+
+.expressive-code .frame .code-tools [data-code-action="line-link"] {
+	padding-inline: .55rem;
+	white-space: nowrap;
+}
+@media (max-width: 480px) {
+	.expressive-code .frame .code-tools:has([data-code-action="line-link"]:not([hidden])) {
+		gap: .22rem;
+		margin-right: .35rem;
+	}
+	.expressive-code .frame .code-tools:has([data-code-action="line-link"]:not([hidden])) button {
+		font-size: .73rem;
+		min-width: 1.7rem;
+		padding-inline: .25rem;
+		white-space: nowrap;
+	}
+}
+.code-menu.article-dialog { max-height: calc(100dvh - 1rem); overflow: auto; }

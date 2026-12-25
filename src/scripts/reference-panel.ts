@@ -1,33 +1,16 @@
 import { mount, unmount } from "svelte";
 import ReferencePane from "@/components/features/posts/ReferencePane.svelte";
-import { hashTarget } from "./section-link";
+import { codeTarget, parseCodeAnchor } from "@/utils/reading-anchor";
 
-export interface ReadingEntry {
-	paths: string[];
-	title: string;
-	date: string;
-	category?: string;
-	description: string;
-}
+import { catalog, type ReadingEntry } from "./study/catalog";
+export { catalog, type ReadingEntry };
 
 export interface Reference {
 	entry?: ReadingEntry;
 	body?: HTMLElement;
 	heading?: HTMLElement;
+	lineAnchor?: string;
 	href: string;
-}
-
-let cached: ReadingEntry[] | undefined;
-
-export async function catalog(signal: AbortSignal) {
-	if (cached) return cached;
-	const result = await fetch(import.meta.env.BASE_URL.replace(/\/$/, "") + "/api/reading-index.json", {
-		signal, credentials: "omit", redirect: "error",
-	});
-	if (!result.ok) throw new Error("目录暂不可用");
-	const entries: ReadingEntry[] = await result.json();
-	if (!signal.aborted && import.meta.env.PROD) cached = entries;
-	return entries;
 }
 
 function pathKey(path: string) {
@@ -40,13 +23,33 @@ function publicBody(scope: ParentNode) {
 	) ?? undefined;
 }
 
+// A range link resolves to the same code block as its other ranges. Keep
+// the full line anchor in the pane, without inserting a temporary DOM id.
+export function referenceLocation(body: HTMLElement, hash: string) {
+	const id = decodeURIComponent(hash.replace(/^#/,""));
+	const code = codeTarget(body,id);
+	if (code) return { heading: code.block, lineAnchor:id };
+	const heading = id ? [...body.querySelectorAll<HTMLElement>("[id]")].find(node => node.id === id) : undefined;
+	return { heading };
+}
+
+export function referenceLabel(source: Reference) {
+	const lines = source.lineAnchor && parseCodeAnchor(source.lineAnchor);
+	if (lines) return "代码 · 第 " + lines.start + (lines.end === lines.start ? "" : "–" + lines.end) + " 行";
+	const el = source.heading;
+	if (el?.matches("img")) return "图片";
+	if (el?.matches(".katex,.katex-display")) return "公式";
+	return "引用位置";
+}
+
 export async function openReference(anchor: HTMLElement, url: URL | null, pinned: boolean, dismiss: () => void, signal: AbortSignal) {
 	let target: Reference;
 	const local = publicBody(document);
 	if (!url || url.pathname === location.pathname) {
-		const heading = url ? hashTarget(url.hash) : local?.querySelector<HTMLElement>("h1,h2,h3,h4,h5,h6");
-		if (!local || (url && (!heading || !local.contains(heading)))) return;
-		target = { body: local, heading: heading ?? undefined, href: location.pathname };
+		if (!local) return;
+		const spot = url ? referenceLocation(local,url.hash) : {heading: local.querySelector<HTMLElement>("h1,h2,h3,h4,h5,h6") ?? undefined};
+		if (url && !spot.heading) return;
+		target = {body:local, ...spot, href:location.pathname};
 	} else {
 		const entries = await catalog(signal);
 		const entry = entries.find(item => item.paths.some(path => pathKey(path) === pathKey(url.pathname)));
@@ -122,7 +125,7 @@ function copyText(source: Node, parent: Element, limit: { nodes: number; chars: 
 	}
 }
 
-export function showSection(panel: HTMLElement, body: HTMLElement, heading?: HTMLElement) {
+export function showSection(panel: HTMLElement, body: HTMLElement, heading?: HTMLElement, lineAnchor?: string) {
 	const fragment = document.createElement("div");
 	const walker = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT, {
 		acceptNode(node) {
@@ -134,6 +137,35 @@ export function showSection(panel: HTMLElement, body: HTMLElement, heading?: HTM
 	});
 	if (heading && body.contains(heading)) walker.currentNode = heading;
 	const budget = { nodes: 3600, chars: 14000, clipped: false };
+	if (heading && body.contains(heading) && !heading.matches("h1,h2,h3,h4,h5,h6")) {
+		const target = heading.closest("p,li,blockquote,td") ?? heading;
+		const code = lineAnchor && codeTarget(body,lineAnchor);
+		if (code) {
+			const lines = code.frame.querySelectorAll("pre .ec-line .code");
+			const start = Math.max(1,code.start - 3);
+			const end = Math.min(code.end === 1 ? 70 : code.end + 3,start + 99,lines.length);
+			const pre = document.createElement("pre");
+			for (let i=start; i<=end && budget.chars>0; i++) {
+				const line = document.createElement(i>=code.start && i<=code.end ? "mark" : "span");
+				line.textContent = i + "  " + (lines[i-1].textContent || "").slice(0,budget.chars) + "\n";
+				budget.chars -= line.textContent.length;
+				pre.append(line);
+			}
+			fragment.append(pre);
+		} else if (heading.matches("img") && heading instanceof HTMLImageElement) {
+			const image = document.createElement("img");
+			const url = new URL(heading.currentSrc || heading.src, location.href);
+			if (url.origin === location.origin && url.protocol === location.protocol) {
+				image.src = url.href;
+				image.alt = heading.alt;
+				image.style.maxWidth = "100%";
+				fragment.append(image);
+			} else fragment.textContent = heading.alt || "请在原文中查看外部图片";
+		} else copyText(target, fragment, budget);
+		panel.replaceChildren(fragment);
+		if (panel.parentElement) panel.parentElement.scrollTop = 0;
+		return;
+	}
 	const depth = Number(heading?.tagName.slice(1)) || 6;
 	let node = walker.nextNode() as Element | null;
 	while (node && budget.nodes > 0 && budget.chars > 0 && fragment.childElementCount < 42) {

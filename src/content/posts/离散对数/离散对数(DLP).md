@@ -14,7 +14,7 @@ permalink: "dlp"
 ---
 
 :::IMPORTANT[离散对数问题]
-离散对数问题(Discrete Logarithm Problem,DLP)的定义为:在一个阶为 $n$ 的有限循环群 $G$ (如整数模 $p$ 乘法群 $\mathbb{Z}_p^*$​)中,给定群的生成元 $g$ 和群中元素 $y$ ,求解满足 $g^x=y$ 的整数 $x$ ,其中 $x$ 称为 $y$ 以 $g$ 为底的离散对数,记为 $x = \log_g y$
+离散对数问题(Discrete Logarithm Problem,DLP)的定义为：在一个阶为 $n$ 的有限循环群 $G$ (如整数模 $p$ 乘法群 $\mathbb{Z}_p^*$​)中,给定群的生成元 $g$ 和群中元素 $y$ ,求解满足 $g^x=y$ 的整数 $x$ ,其中 $x$ 称为 $y$ 以 $g$ 为底的离散对数,记为 $x = \log_g y$
 :::
 # 基本定义
 
@@ -83,7 +83,13 @@ permalink: "dlp"
 
 # 各算法函数运用
 
-参数说明:求解以`base`为底,`a`的对数`x`;`ord`为`base`的阶,可以缺省,`operation`可以是`+`与`*`,默认为`*`;`bounds`是一个区间`(ld,ud)`,需要保证所计算的对数在此区间内
+:::parameters[参数说明]
+以 `base` 为底，求 *a* 的对数 *x*。
+
+- `ord`：`base` 的阶，可省略。
+- `operation`：可选 `+` 或 `*`，默认为 `*`。
+- `bounds`：*x* 必须落在区间 `(ld, ud)` 内。
+:::
 ## discrete_log(a,base,ord,operation)
 ### 介绍
 
@@ -142,7 +148,7 @@ Pollard-Rho算法是一种随机化算法,可以在 $O(\sqrt{p}) = O(N^{1/4})$ �
 
 解决离散对数问题的Pollard-Rho算法,可以帮助我们在有限的循环群上解决离散对数问题,简单来看我们取一个大素数 $P$ ,设 $G$ 为一个乘法的循环群,其生成元为 $g$ ,则该群的阶就是 $N=P-1$ ,此时在 $G$ 上的离散对数问题就是对于 $G$ 中的元素 $q$ ,找到 $x$ 使得 $g^x=q$ ,而Pollard-Rho算法主要就是利用了循环群的生成序列呈现一个 $ρ$ 字形状
 
-注:此算法适用于生成元的阶的素因子都是大数的情形,常用于形如 $p=2q+1$ 的安全素数的求解
+注：此算法适用于生成元的阶的素因子都是大数的情形,常用于形如 $p=2q+1$ 的安全素数的求解
 ### 源代码
 
 - [sage/src/sage/groups/generic.py at develop · sagemath/sage](https://github.com/sagemath/sage/blob/develop/src/sage/groups/generic.py#L523)
@@ -191,7 +197,7 @@ print(pow(g, x, p) == y)
 ## bsgs(base,a,bounds,operation)
 ### 介绍
 
-- **大步小步算法**(Baby-Step Giant-Step, BSGS);大步小步算法常用于解决解高次同余方程的问题,问题形式如:有同余方程$a^x \equiv b \pmod p$ , $p$ 为质数,求最小非负整数解 $x$ 使得原方程成立,这类问题也称为离散对数问题,该算法的复杂度可以达到 $O(\sqrt{p}\log{n})$ 甚至更低
+- **大步小步算法**(Baby-Step Giant-Step, BSGS);大步小步算法常用于解决解高次同余方程的问题,问题形式如：有同余方程$a^x \equiv b \pmod p$ , $p$ 为质数,求最小非负整数解 $x$ 使得原方程成立,这类问题也称为离散对数问题,该算法的复杂度可以达到 $O(\sqrt{p}\log{n})$ 甚至更低
 - 这种方法更适用于如DH协议的加密,亦或ECDLP问题的求解上,最常见的如MITM攻击
 ### 应用
 #### 例题

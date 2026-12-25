@@ -62,6 +62,12 @@ function showFormula(formula: HTMLElement, signal: AbortSignal) {
 			control("复制 LaTeX", (button) => void copyText(button, latex)),
 		);
 	if (display?.id && !formula.closest("[data-encrypted]")) {
+		if (formula.closest("#post-container")?.querySelector("[data-study]")) {
+			controls.append(control("收藏公式", () => {
+				dialog.close();
+				display.dispatchEvent(new CustomEvent("study:open", { bubbles:true, detail:"save-formula" }));
+			}));
+		}
 		controls.append(
 			control("复制链接", (button) => {
 				const url = new URL(
@@ -110,7 +116,10 @@ export function mountFormulas(body: HTMLElement, signal: AbortSignal) {
 	});
 
 	const linked = hashTarget();
-	if (linked?.matches(".katex-display") && body.contains(linked)) {
+	// The study navigator waits for Swup and fonts before aligning public
+	// equation links. Keep the original fallback for other pages.
+	if (linked?.matches(".katex-display") && body.contains(linked) &&
+		(!/^equation-\d+$/.test(linked.id) || !body.closest("#post-container")?.querySelector("[data-study]"))) {
 		linked.scrollIntoView({ block: "center", behavior: "instant" });
 	}
 	body.addEventListener(

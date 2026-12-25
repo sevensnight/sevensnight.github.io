@@ -1,7 +1,7 @@
 <script lang="ts">
 import Icon from "@iconify/svelte";
 import { onMount, tick, untrack } from "svelte";
-import { catalog, loadArticle, type ReadingEntry, type Reference, sectionTitle, showSection } from "@/scripts/reference-panel";
+import { catalog, loadArticle, referenceLabel, referenceLocation, type ReadingEntry, type Reference, sectionTitle, showSection } from "@/scripts/reference-panel";
 
 const { initial, anchor, startPinned, dismiss }: {
 	initial: Reference;
@@ -24,16 +24,17 @@ let timer = 0;
 let drag: { x: number; y: number; width: number; height: number } | undefined;
 const sections = $derived(pinned && source.body ? [...source.body.querySelectorAll<HTMLElement>("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]")] : []);
 const local = $derived(!source.entry);
+const exact = $derived(source.heading && !source.heading.matches("h1,h2,h3,h4,h5,h6"));
 const target = $derived.by(() => {
 	if (!source.body) return source.href;
-	const id = source.heading?.id;
+	const id = source.lineAnchor || source.heading?.id;
 	return source.href.split("#")[0] + (id ? "#" + encodeURIComponent(id) : "");
 });
 
 export function isPinned() { return pinned; }
 
 $effect(() => {
-	if (source.body && content) showSection(content, source.body, source.heading);
+	if (source.body && content) showSection(content, source.body, source.heading, source.lineAnchor);
 });
 
 function position(x: number, y: number, width: number, height: number) {
@@ -90,9 +91,7 @@ async function choose(entry?: ReadingEntry, hash = "") {
 	try {
 		const body = await loadArticle(entry, controller.signal);
 		if (controller.signal.aborted) return;
-		const id = hash && decodeURIComponent(hash.slice(1));
-		const heading = id ? [...body.querySelectorAll<HTMLElement>("[id]")].find(node => node.id === id) : undefined;
-		source = { entry, body, href: entry.paths[0], heading };
+		source = { entry, body, href: entry.paths[0], ...referenceLocation(body,hash) };
 	} catch {
 		if (!controller.signal.aborted) failed = true;
 	} finally {
@@ -196,8 +195,9 @@ onMount(() => {
 				</select>
 			{/if}
 			{#if sections.length}
-				<select aria-label="对照章节" value={source.heading?.id ?? ""}
-					onchange={e => source = { ...source, heading: sections.find(item => item.id === e.currentTarget.value) }}>
+				<select aria-label="对照章节" value={source.lineAnchor || source.heading?.id || ""}
+					onchange={e => source = { ...source, lineAnchor: undefined, heading: sections.find(item => item.id === e.currentTarget.value) }}>
+					{#if exact}<option value={source.lineAnchor || source.heading?.id}>{referenceLabel(source)}</option>{/if}
 					<option value="">开篇</option>
 					{#each sections as heading}
 						<option value={heading.id}>{sectionTitle(heading)}</option>
@@ -208,7 +208,7 @@ onMount(() => {
 	{/if}
 	<div class="reference-scroll" class:reading={!!source.body}>
 		{#if !pinned || !sections.length}
-			<h3>{source.entry?.title ?? sectionTitle(source.heading)}</h3>
+			<h3>{source.entry?.title ?? (exact ? referenceLabel(source) : sectionTitle(source.heading))}</h3>
 		{/if}
 		{#if source.body}
 			<div class="excerpt" bind:this={content}></div>
@@ -222,15 +222,22 @@ onMount(() => {
 	<footer>
 		{#if pinned && sections.length}
 			{@const index = sections.indexOf(source.heading!)}
-			<button type="button" aria-label="上一节" disabled={index < 0} onclick={() => source = { ...source, heading: sections[index - 1] }}>
+			<button type="button" aria-label="上一节" disabled={index < 0} onclick={() => source = { ...source, lineAnchor: undefined, heading: sections[index - 1] }}>
 				<Icon icon="material-symbols:chevron-left-rounded" />
 			</button>
-			<span>{index + 1} / {sections.length}</span>
-			<button type="button" aria-label="下一节" disabled={index + 1 >= sections.length} onclick={() => source = { ...source, heading: sections[index + 1] }}>
+			<span>{index < 0 ? (exact ? referenceLabel(source) : "开篇") : (index + 1) + " / " + sections.length}</span>
+			<button type="button" aria-label="下一节" disabled={index + 1 >= sections.length} onclick={() => source = { ...source, lineAnchor: undefined, heading: sections[index + 1] }}>
 				<Icon icon="material-symbols:chevron-right-rounded" />
 			</button>
 		{/if}
-		<a href={target} target={local ? undefined : "_blank"} rel="noopener noreferrer">
+		<a href={target} data-no-swup={local && exact ? "" : undefined} target={local ? undefined : "_blank"} rel="noopener noreferrer"
+			onclick={event => {
+				if (!local || !exact || !source.body || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+				event.preventDefault();
+				event.stopPropagation();
+				source.body.dispatchEvent(new CustomEvent("study:jump", { bubbles: true, detail: source.lineAnchor || source.heading?.id }));
+				dismiss();
+			}}>
 			{local ? "跳到原文" : "打开原文"}
 			<Icon icon={local ? "material-symbols:arrow-forward-rounded" : "material-symbols:open-in-new-rounded"} />
 		</a>
@@ -238,6 +245,11 @@ onMount(() => {
 </aside>
 
 <style>
+	.reference-pane :global(pre mark) {
+		background: var(--btn-regular-bg);
+		color: var(--btn-content);
+		border-radius: .25rem;
+	}
 	.reference-pane {
 		position: fixed;
 		z-index: 76;

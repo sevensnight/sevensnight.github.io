@@ -1,5 +1,6 @@
 import { showArticleDialog } from "./article-dialog.ts";
 import { copyText } from "./clipboard.ts";
+import { articleLink, codeAnchor, publicArticle } from "../utils/reading-anchor.ts";
 
 const selected = new WeakMap();
 let menu;
@@ -112,8 +113,18 @@ function updateSelection(frame, line, range) {
 	const clear = anchor === index && line.classList.contains("line-picked");
 	if (clear) selected.delete(frame);
 	else selected.set(frame, anchor);
-	const min = Math.min(index, anchor);
-	const max = Math.max(index, anchor);
+	paintSelection(frame, lines, Math.min(index, anchor), Math.max(index, anchor), clear);
+}
+
+export function selectCodeLines(frame, start, end) {
+	const lines = frame.querySelectorAll("pre .ec-line");
+	if (start < 1 || start > end || end > lines.length) return;
+	selected.set(frame, start - 1);
+	paintSelection(frame, lines, start - 1, end - 1, false);
+	return lines[start - 1];
+}
+
+function paintSelection(frame, lines, min, max, clear) {
 	for (const old of frame.querySelectorAll(".line-picked"))
 		old.classList.remove("line-picked");
 	if (!clear) {
@@ -123,6 +134,17 @@ function updateSelection(frame, line, range) {
 	if (button) {
 		button.hidden = clear;
 		button.textContent = "复制 " + (max - min + 1) + " 行";
+		if (!publicArticle(frame)) return;
+		const hash = clear ? "" : codeAnchor(frame.closest(".expressive-code"), min + 1, max + 1);
+		let link = frame.querySelector('[data-code-action="line-link"]');
+		if (!link && hash) {
+			link = action("line-link", "复制所选行链接", "行链接");
+			button.after(link);
+		}
+		if (link) {
+			link.hidden = !hash;
+			link.dataset.anchor = hash;
+		}
 	}
 }
 
@@ -207,6 +229,10 @@ function openMenu(button, frame) {
 		action("download", "下载代码"),
 		hint,
 	);
+	if (publicArticle(frame)) {
+		const mark = frame.querySelector('[data-code-action="line-link"]:not([hidden])');
+		hint.before(action("find-code", "搜索本文代码"), action("save-code", mark ? "收藏所选行" : "收藏代码块"));
+	}
 	document.body.append(dialog);
 	dialog.addEventListener(
 		"close",
@@ -260,6 +286,18 @@ export function initCodeTools() {
 		const name = button.dataset.codeAction;
 		if (inMenu) inMenu.close();
 		switch (name) {
+			case "line-link": {
+				const post = publicArticle(frame);
+				if (post && button.dataset.anchor)
+					void copyText(button, articleLink(post, button.dataset.anchor));
+				break;
+			}
+			case "find-code":
+			case "save-code":
+				if (publicArticle(frame)) frame.dispatchEvent(new CustomEvent("study:open", {
+					bubbles: true, detail: name === "find-code" ? "code" : "save-code",
+				}));
+				break;
 			case "menu":
 				openMenu(button, frame);
 				break;

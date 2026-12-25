@@ -12,6 +12,21 @@ export function parseDirectiveNode() {
 				// biome-ignore lint/suspicious/noAssignInExpressions: <check later>
 				const data = node.data || (node.data = {});
 				node.attributes = node.attributes || {};
+				// A colon directly before Chinese prose or a number is commonly
+				// parsed as an empty directive. Keep labeled/attributed directives.
+				if (
+					node.type === "textDirective" &&
+					/\p{Script=Han}|^\d/u.test(node.name) &&
+					!node.children.length &&
+					!Object.keys(node.attributes).length &&
+					node.position?.end.offset - node.position?.start.offset ===
+						node.name.length + 1
+				) {
+					// Restore the text after slug generation to keep existing heading links.
+					data.hName = "span";
+					data.hProperties = { dataProseColon: node.name };
+					return;
+				}
 				if (
 					node.children.length > 0 &&
 					node.children[0].data &&

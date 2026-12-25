@@ -804,7 +804,8 @@ $$
 
 ## Ellen Jochemsz和Alexander May攻击
 
-`john and may`方法是一种针对特定RSA变种的高级密码分析技术,主要利用`多项式的小根技术`(Coppersmith方法)和`格基约简`(LLL算法)来恢复私钥参数;这种方法特别适用于某些结构化的RSA变种,例如`Common Prime RSA`和`RSA-CRT`(中国剩余定理优化的RSA)
+`john and may`方法是一种针对特定RSA变种的高级密码分析技术，主要利用`多项式的小根技术`(Coppersmith方法)和`格基约简`(LLL算法)来恢复私钥参数。\
+这种方法特别适用于某些结构化的RSA变种，例如`Common Prime RSA`和`RSA-CRT`(中国剩余定理优化的RSA)
 
 ### 攻击方法的核心思想
 
@@ -825,8 +826,8 @@ $$
 
 ### 攻击的适用场景
 
-+ `Common Prime RSA`:在这种变种中,RSA的模数 $n=pq$ 的构造方式使得 $p−1$ 和 $q−1$ 共享一个大素数因子 g ;这种结构使得私钥 $d$可能被恢复
-+ `RSA-CRT`:在某些优化的RSA解密过程中,私钥参数 $dp$ 和 $dq$ 的构造方式可能引入安全漏洞
++ `Common Prime RSA`：在这种变种中,RSA的模数 $n=pq$ 的构造方式使得 $p−1$ 和 $q−1$ 共享一个大素数因子 g ;这种结构使得私钥 $d$可能被恢复
++ `RSA-CRT`：在某些优化的RSA解密过程中,私钥参数 $dp$ 和 $dq$ 的构造方式可能引入安全漏洞
 
 ### 攻击的实现步骤
 

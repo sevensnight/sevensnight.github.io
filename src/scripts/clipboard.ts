@@ -9,7 +9,7 @@ export async function copyText(button: HTMLButtonElement, text: string) {
 		// Manual fallback also works in a non-secure local preview.
 		window.prompt("浏览器未允许自动复制，请手动复制", text);
 	}
-	if (!ok) return;
+	if (!ok) return false;
 	clearTimeout(timers.get(button));
 	button.classList.add("success");
 	button.dataset.copied = "已复制";
@@ -20,4 +20,5 @@ export async function copyText(button: HTMLButtonElement, text: string) {
 			delete button.dataset.copied;
 		}, 1400),
 	);
+	return true;
 }

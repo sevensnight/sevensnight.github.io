@@ -11,7 +11,7 @@ image: "./1.png"
 permalink: "MoeCTF2025-Crypto-wp"
 ---
 
-前言:这次比赛 Crypto 方向的题目数量较去年增加了点，覆盖的知识点比较全面，难度梯度设置合理，感觉比去年简单，非常适合新生作为进阶练习，个人认为这是一次很有价值的比赛(๑´ڡ`๑)
+前言：这次比赛 Crypto 方向的题目数量较去年增加了点，覆盖的知识点比较全面，难度梯度设置合理，感觉比去年简单，非常适合新生作为进阶练习，个人认为这是一次很有价值的比赛(๑´ڡ`๑)
 
 # Crypto入门指北
 
@@ -475,17 +475,17 @@ if __name__ == '__main__':
 - 加密密钥为 $32$ 字节字符串`Slightly different from the AES.`
 - 通过`key_expansion`生成轮密钥,共生成 $11$ 轮密钥
 - 明文被转换为字节序列后,用`\x00`填充至  字节的整数倍(通过`bytearray`)
-- 明文被分成 $16$ 字节的块,每块独立加密;单块加密流程为<font color="#d99694">初始轮 → 9轮中间轮 → 1轮最后轮</font>
+- 明文被分成 $16$ 字节的块,每块独立加密;单块加密流程为<span class="prose-label">初始轮 → 9轮中间轮 → 1轮最后轮</span>
 ---
-- **初始一轮:** 仅<font color="#d99694">add_round_key</font>
+- **初始一轮:** 仅<span class="prose-label">add_round_key</span>
     - 功能: 将明文块与第 $1$ 轮密钥(扩展后的前 $16$ 字节)进行异或操作
 ---
-- **中间九轮:** $4$ 步操作循环(每轮执行<font color="#d99694">sub_bytes → shift_rows → mix_columns → add_round_key</font>)
+- **中间九轮:** $4$ 步操作循环(每轮执行<span class="prose-label">sub_bytes → shift_rows → mix_columns → add_round_key</span>)
     - `sub_bytes`用 $\text{s\_box}$ 替换块中每个字节实现非线性变换
     - `shift_rows`每次移位后强制将矩阵转为行主序存储(先存第一行,再第二行...),导致后续`mix_columns`实际操作的是行(用固定系数矩阵混合行内字节),而非标准AES的列
     - `add_round_key`用当前轮的密钥(扩展后的第 $i*16$ 至 $(i+1)*16$ 字节)与块中每个字节异或
 ---
-- **最后一轮:** 执行<font color="#d99694">sub_bytes → shift_rows → add_round_key</font>
+- **最后一轮:** 执行<span class="prose-label">sub_bytes → shift_rows → add_round_key</span>
 
 ### 逆向求解
 
@@ -998,7 +998,7 @@ print(f"flag: {flag}")
 
 ### 思路
 
-- 非常经典的**0-1背包问题**:有 $n$ 个物品,每个物品有重量 $c_i$ 和价值 $w_i$ ,背包容量为 $M$ ,每个物品只能选或不选($0$ 或 $1$),求在不超过容量的情况下总价值最大
+- 非常经典的**0-1背包问题**：有 $n$ 个物品,每个物品有重量 $c_i$ 和价值 $w_i$ ,背包容量为 $M$ ,每个物品只能选或不选($0$ 或 $1$),求在不超过容量的情况下总价值最大
 - 对于本题来说 Fufu 的保养难度 $c_i$ 是重量,可爱度 $w_i$ 是价值,精力 $M$ 是背包容量
 - 文件首行数字为 $1145$ 表示后续需处理 $1145$ 个平行宇宙的背包问题,第一组的 $599$ $2631$ ,表示该组有 $599$ 个 Fufu 沙茶姐姐的精力上限为 $2631$ ,其后参数对应保养难度 $c_i$ 和可爱度 $w_i$
 - 使用**0-1背包的动态规划算法**寻找最优解
@@ -1219,7 +1219,7 @@ print("Encrypted random text:", bytes_to_long(en_text))
 ### 代码分析
 
 **密钥生成:**
-<font color="#d99694">8 字节密钥 → 64 位二进制 → PC-1(56 位)→ 循环移位 + PC-2(48 位子密钥 ×16)</font>
+<span class="prose-label">8 字节密钥 → 64 位二进制 → PC-1(56 位)→ 循环移位 + PC-2(48 位子密钥 ×16)</span>
 
 - $8$ 字节密钥: 从指定字符集随机生成 $8$ 字节密钥`self.key`
 - $64$ 位二进制转换: 通过`bytes_to_long`转长整数,再用`bin`转二进制字符串,补零至 $64$ 位
@@ -1228,7 +1228,7 @@ print("Encrypted random text:", bytes_to_long(en_text))
 - $\text{PC -2}$ 置换: 每次移位后从 $56$ 位中选 $48$ 位,生成 $16$ 轮子密钥`subkey`
 
 **数据加密:**
-<font color="#d99694">明文分块 → IP 置换 → 两轮 Feistel (扩展 + 异或 + S 盒 + P 置换 + 左右交换)→ IP 逆置换 → 密文</font>
+<span class="prose-label">明文分块 → IP 置换 → 两轮 Feistel (扩展 + 异或 + S 盒 + P 置换 + 左右交换)→ IP 逆置换 → 密文</span>
 
 - 预处理:
     - 明文转二进制,补零至 $64$ 位倍数,分割为 $64$ 位块
@@ -1243,7 +1243,7 @@ print("Encrypted random text:", bytes_to_long(en_text))
 
 ### 逆向求解
 
-<font color="#d99694">利用 80 字节明文-密文对,通过 Feistel 结构特性和 S 盒约束逆推子密钥</font>
+<span class="prose-label">利用 80 字节明文-密文对,通过 Feistel 结构特性和 S 盒约束逆推子密钥</span>
 
 - 利用 $10$ 组 $8$ 字节明文-密文对,经 $\text{IP}$ 置换后拆解为 $\text{L0}$ 、$\text{R0}$ (明文)和 $\text{R2}$ 、$\text{L2}$(密文)
 - 推导两轮加密中间值 $\text{f1\_out} = \text{L0} \oplus \text{L2}$ (第一轮 $f$ 函数输出)、$\text{f2\_out} = \text{R0} \oplus \text{R2}$ (第二轮 $f$ 函数输出)
@@ -1649,7 +1649,7 @@ enc=4928664688898296453245787842394875770093711870614163834662507100906173000290
 
 ## 思路
 
-- 将上述算法生成的素数看作RSA中的 $p$ , $q$ ,其满足 $g=gcd(p−1,q−1)$ 是一个大素数因子,故称 $p$ , $q$ 为<font color="#d99694">共素数</font>(common primes),其中 $g$ 为这两个素数的<font color="#d99694">共因子</font>(common factor)
+- 将上述算法生成的素数看作RSA中的 $p$ , $q$ ,其满足 $g=gcd(p−1,q−1)$ 是一个大素数因子,故称 $p$ , $q$ 为<span class="prose-label">共素数</span>(common primes),其中 $g$ 为这两个素数的<span class="prose-label">共因子</span>(common factor)
 - [共素数RSA(Common_Prime-RSA)-已知g](https://sevensnight.github.io/common-prime-rsa/#已知g)
 
 ## 解答
@@ -1745,7 +1745,7 @@ C=[[5844964918905682736874002656822493633721014644198794438856307233274089159054
 
 - flag被分成五个等长块,转换为长整数列表`m_blocks`,再生成四行随机噪声与`m_blocks`组成 $5×5$ 矩阵 $M$
 - 生成行列式为 $1$ 的掩码矩阵 $A$ ,加密矩阵 $C = A·M$ ,其中 $A$ 是单位上三角矩阵和单位下三角矩阵的乘积,其逆矩阵 $A^{-1}$ 也是整数矩阵
-- 由于`m_blocks`对应的向量长度远小于噪声向量,可通过<font color="#d99694">LLL算法</font>在格中找到该短向量(SVP问题)
+- 由于`m_blocks`对应的向量长度远小于噪声向量,可通过<span class="prose-label">LLL算法</span>在格中找到该短向量(SVP问题)
 
 ## 解答
 
@@ -2072,7 +2072,7 @@ n = 1357488186833858221448039544667058094001250754837445090251831736437547572266
 ## 解答
 
 :::tip
-法1:当做两个小解密指数
+法1：当做两个小解密指数
 :::
 
 ```python
@@ -2102,7 +2102,7 @@ print(long_to_bytes(m))
 #moectf{W1N4er_A@tT@CkRR-R@4ENggeEE|!}
 ```
 :::tip
-法2:三个小解密指数
+法2：三个小解密指数
 :::
 
 ```python

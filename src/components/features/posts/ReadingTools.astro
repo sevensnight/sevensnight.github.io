@@ -7,7 +7,7 @@ interface Props {
 
 const controls = [
 	["size", "正文字号", 90, 140, 5, 100],
-	["leading", "行距", 1.4, 2.3, 0.05, 1.75],
+	["leading", "行距", 1.4, 2.3, 0.05, 1.9],
 	["code", "代码字号", 85, 135, 5, 100],
 	["width", "专注宽度", 640, 1200, 40, 960],
 ] as const;
@@ -15,6 +15,14 @@ const controls = [
 
 <div class="reading-tools" data-pagefind-ignore>
 	{Astro.props.canCompare && (
+		<button type="button" data-study="index" aria-label="本文索引" title="章节、公式、代码与图片" aria-haspopup="dialog">
+			<Icon name="material-symbols:format-list-bulleted-rounded" />
+			<span>索引</span>
+		</button>
+		<button type="button" data-study="library" aria-label="阅读中心" title="收藏、稍后读与笔记" aria-haspopup="dialog">
+			<Icon name="material-symbols:bookmarks-outline-rounded" />
+			<span>阅读中心</span>
+		</button>
 		<button type="button" data-compare aria-label="对照阅读" title="对照阅读" aria-expanded="false">
 			<Icon name="material-symbols:chrome-reader-mode-outline-rounded" />
 			<span>对照</span>

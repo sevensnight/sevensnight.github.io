@@ -3,6 +3,7 @@ export interface ReadingPosition {
 	ratio: number;
 	percent: number;
 	savedAt?: number;
+	manual?: boolean;
 }
 
 export function readPosition(path: string): ReadingPosition | null {

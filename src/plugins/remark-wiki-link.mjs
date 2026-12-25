@@ -66,15 +66,19 @@ function collectPostMetas(postsDir = POSTS_DIR) {
 		}
 		for (const entry of entries) {
 			const filePath = path.join(directory, entry.name);
+			if (entry.isSymbolicLink() || entry.name.startsWith(".")) continue;
 			if (entry.isDirectory()) {
 				stack.push(filePath);
 			} else if (MARKDOWN_EXTENSION.test(entry.name)) {
 				try {
 					if (!statSync(filePath).isFile()) continue;
+					const text = readFileSync(filePath, "utf8");
+					const header = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)?.[1];
+					const data = header ? matter.engines.yaml.parse(header) ?? {} : {};
 					metas.push({
 						filePath,
 						contentPath: toContentPath(filePath, postsDir),
-						data: matter(readFileSync(filePath, "utf8")).data ?? {},
+						data,
 					});
 				} catch {
 					// 单篇文章损坏不应阻断其它 Wiki Link。
@@ -86,7 +90,7 @@ function collectPostMetas(postsDir = POSTS_DIR) {
 	return metas;
 }
 
-function resolveMeta(metas, target) {
+export function resolveMeta(metas, target) {
 	const exactSlug = metas.find(
 		(meta) =>
 			typeof meta.data.slug === "string" && meta.data.slug.trim() === target,
@@ -110,6 +114,14 @@ function resolveMeta(metas, target) {
 				`[remark-wiki-link] "${target}" 匹配到多个文件，请使用更完整的路径。`,
 			);
 		}
+	}
+	// File paths, then exact permanent addresses, then unambiguous titles.
+	// Never pick an arbitrary article when two articles share a name.
+	const publicMetas = metas.filter(meta => !meta.data.encrypted && !meta.data.draft && !meta.data.hideHomeContent);
+	for (const field of ["permalink", "alias", "title"]) {
+		const matches = publicMetas.filter(meta => typeof meta.data[field] === "string" &&
+			meta.data[field].trim().replace(/^\/+|\/+$/g, "") === target);
+		if (matches.length) return matches.length === 1 ? matches[0] : null;
 	}
 	return null;
 }

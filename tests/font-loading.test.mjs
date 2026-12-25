@@ -85,8 +85,10 @@ describe("Custom font loading boundary", () => {
 			new URL("../src/styles/expressive-code.css", import.meta.url),
 			"utf8",
 		);
-		assert.match(astroConfig, /uiFontFamily:\s*"var\(--font-sans\)"/);
-		assert.match(astroConfig, /codeFontFamily:\s*"var\(--font-jetbrains-mono,/);
+		const pipeline = await readFile(new URL("../src/plugins/markdown-pipeline.mjs", import.meta.url), "utf8");
+		assert.match(astroConfig, /expressiveCode\(codeOptions\(expressiveCodeConfig\)\)/);
+		assert.match(pipeline, /uiFontFamily:\s*"var\(--font-sans\)"/);
+		assert.match(pipeline, /codeFontFamily:\s*"var\(--font-jetbrains-mono,/);
 		assert.match(codeStyles, /\.code-extra\s*\{[^}]*font-family:\s*inherit/);
 		assert.match(
 			codeStyles,

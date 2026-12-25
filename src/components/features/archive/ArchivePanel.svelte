@@ -26,11 +26,13 @@ onMount(() => {
 	};
 	sync();
 	document.addEventListener("swup:page:view", sync);
+	document.addEventListener("study:progress-change", sync);
 	window.addEventListener("popstate", sync);
 	window.addEventListener("pageshow", sync);
 	window.addEventListener("storage", onStorage);
 	return () => {
 		document.removeEventListener("swup:page:view", sync);
+		document.removeEventListener("study:progress-change", sync);
 		window.removeEventListener("popstate", sync);
 		window.removeEventListener("pageshow", sync);
 		window.removeEventListener("storage", onStorage);
@@ -146,6 +148,13 @@ const groups: Group[] = $derived.by(() => {
 						<Icon icon="material-symbols:expand-more-rounded" />
 					</button>
 				{/if}
+				{#if index === 0}
+					<button type="button" class="btn-regular shelf-toggle ml-2" aria-label="阅读中心" title="阅读中心" aria-haspopup="dialog"
+						onclick={async () => (await import("@/scripts/study/panel")).showStudy("library")}>
+						<Icon icon="material-symbols:bookmarks-outline-rounded" />
+						<span class="hidden sm:inline">阅读中心</span>
+					</button>
+				{/if}
 			</div>
 
 			{#if index === 0 && recent.length}
@@ -219,7 +228,7 @@ const groups: Group[] = $derived.by(() => {
 </div>
 
 <style>
-	.resume-toggle {
+	.resume-toggle, .shelf-toggle {
 		display: inline-flex;
 		gap: .35rem;
 		align-items: center;
@@ -229,7 +238,7 @@ const groups: Group[] = $derived.by(() => {
 		font-family: inherit;
 		white-space: nowrap;
 	}
-	.resume-toggle :global(svg) { font-size: 1.1rem; }
+	.resume-toggle :global(svg), .shelf-toggle :global(svg) { font-size: 1.1rem; }
 	.resume-toggle[aria-expanded="true"] :global(svg:last-child) { transform: rotate(180deg); }
 	#archive-reading {
 		/* Leave room for the half-height timeline connector on the first post. */
@@ -267,6 +276,6 @@ const groups: Group[] = $derived.by(() => {
 		#archive-reading a { grid-template-columns: minmax(0, 1fr) 2.5rem auto; gap: .4rem; }
 		#archive-reading progress { grid-column: 1 / -1; grid-row: 2; }
 		#archive-reading a span { white-space: normal; overflow-wrap: anywhere; }
-		.resume-toggle { padding: .45rem; gap: .25rem; }
+		.resume-toggle, .shelf-toggle { padding: .45rem; gap: .25rem; }
 	}
 </style>

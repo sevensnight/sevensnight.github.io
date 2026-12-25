@@ -56,6 +56,18 @@ def check_viewport(browser, base: str, width: int, screenshots: Path | None):
         button.wait_for(state="visible")
         if button.inner_text().strip() != "展开余下 109 行":
             raise AssertionError("The reference button changed. Check the article and preview line count.")
+        # A trailing comma shares an inline flex box with the identifier.
+        # Measure the text itself, since the box can hide a second line.
+        names = page.locator(".markdown-content .prose-tail > code.prose-notation")
+        assert names.evaluate_all("""async nodes => {
+            await document.fonts.ready;
+            const short = nodes.filter(el => /^[A-Za-z0-9_]{2,10}$/.test(el.textContent));
+            return short.length > 0 && short.every(el => {
+                const text = document.createRange();
+                text.selectNodeContents(el);
+                return text.getClientRects().length === 1;
+            });
+        }"""), f"{width}px: expected short identifiers before punctuation to stay on one line"
         verify(BLOCK + " .code-extra", {CJK, LATIN})
         if screenshots:
             screenshots.mkdir(exist_ok=True, parents=True)

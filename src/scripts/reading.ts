@@ -2,6 +2,7 @@ import "./code-collapse.js";
 import { showArticleDialog } from "./article-dialog";
 import { updateFormulaOverflow } from "./formula-layout";
 import { alignLinkedHeading, hashTarget } from "./section-link";
+import { mountStudy } from "./study/entry";
 import {
 	measurePosition,
 	readPosition,
@@ -87,7 +88,7 @@ function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSi
 	window.addEventListener("beforeprint", finish, { signal, once: true });
 	document.addEventListener("click", (event) => {
 		if (post.hasAttribute("data-sections-ready") || !(event.target instanceof Element)) return;
-		if (!event.target.closest('a[href*="#"], button[data-reader], #mobile-toc-panel .toc-item')) return;
+		if (!event.target.closest('a[href*="#"], button[data-reader], button[data-study], #mobile-toc-panel .toc-item')) return;
 		finish();
 		// A click can beat the ResizeObserver for a newly revealed formula.
 		// Include the scroll hints before the link measures its destination.
@@ -214,6 +215,7 @@ function mountReader(post: HTMLElement) {
 
 	function store() {
 		if (!remember || paused || !body?.isConnected || !seenScroll || prior) return;
+		if (readPosition(path)?.manual) return;
 		const saved = measurePosition(body, headings);
 		if (!saved.percent) return;
 		try {
@@ -285,6 +287,20 @@ function mountReader(post: HTMLElement) {
 			body.querySelectorAll<HTMLElement>(":is(h1,h2,h3,h4,h5,h6)[id]"),
 		);
 		if (location.hash) cancelJump = alignLinkedHeading(body, signal);
+		if (remember && post.querySelector("[data-study]")) {
+			root.dataset.readerStudy = "";
+			mountStudy(post, body, signal, () => {
+				prior = null;
+				prompt.hidden = true;
+				cancelJump?.();
+			});
+			post.addEventListener("study:progress", () => {
+				prior = null;
+				seenScroll = false;
+				prompt.hidden = true;
+				clearTimeout(timer);
+			}, { signal });
+		}
 		const tools = post.querySelector<HTMLTemplateElement>("template[data-table-tools]");
 		if (tools) {
 			const content = body;
@@ -455,6 +471,7 @@ function mountReader(post: HTMLElement) {
 		grid?.style.removeProperty("--reader-width");
 		for (const name of [
 			"data-reader",
+			"data-reader-study",
 			"data-restore-article",
 			"data-reader-focus",
 			"data-reader-paper",

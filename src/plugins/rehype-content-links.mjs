@@ -1,5 +1,6 @@
 import { fromHtml } from "hast-util-from-html";
 import { classifyContentLink } from "../utils/content-links.ts";
+import { readingKey } from "../utils/reading-key.mjs";
 
 function relTokens(value) {
 	if (Array.isArray(value))
@@ -24,6 +25,12 @@ function transformAnchor(node, options) {
 		download: hasProperty(properties, "download", "download"),
 	});
 	properties.dataContentLinkKind = kind;
+	if (kind === "internal" && !properties.id && options.targets) {
+		const id = "cite-" + readingKey(href);
+		const n = (options.targets.get(id) ?? 0) + 1;
+		options.targets.set(id, n);
+		properties.id = n === 1 ? id : id + "-" + n;
+	}
 
 	if (
 		kind !== "external" ||
@@ -71,6 +78,6 @@ export function rehypeContentLinks(options = {}) {
 	};
 
 	return (tree) => {
-		transformChildren(tree, normalizedOptions);
+		transformChildren(tree, { ...normalizedOptions, targets: new Map() });
 	};
 }

@@ -33,6 +33,7 @@ function parsePost(raw) {
 		if (Number.isFinite(series.order)) form.seriesOrder = series.order;
 	}
 	return {
+		lookup: { slug:data.slug, alias:data.alias, hideHomeContent:!!data.hideHomeContent },
 		version: revision(raw), data: form, body: raw.slice(match[0].length),
 		header: match[2], start: match[1], end: match[3], newline: match[1].endsWith("\r\n") ? "\r\n" : "\n",
 	};
@@ -75,6 +76,30 @@ export function getPost(root, id) {
 	const post = source(root, id);
 	ensure(post, "文章不可编辑", 404);
 	return { id, data: post.data, body: post.body, version: post.version };
+}
+
+export function articleSource(root,id) {
+	const post = getFullPost(root,id);
+	const raw = post.start + post.header + post.end + post.body;
+	return { raw,version:post.version,post:{id,...post} };
+}
+
+async function titleUpdates(root,id) {
+	const { references,articleReferences } = await import("./references.mjs");
+	const sources = new Map();
+	for (const item of listPosts(root)) {
+		const doc = articleSource(root,item.id);
+		doc.links = references(doc.post,doc.raw);
+		sources.set("src/content/posts/" + item.id,doc);
+	}
+	const { changes } = articleReferences(sources,id);
+	return { changes,stamp:revision(JSON.stringify(changes)) };
+}
+
+export async function linkedTitles(root,id) {
+	getFullPost(root,id);
+	const {changes,stamp} = await titleUpdates(root,id);
+	return { titles:changes.map(change => change.title),stamp };
 }
 
 function imageLocation(value) {
@@ -151,7 +176,17 @@ export async function savePost(root, input) {
 	for (const [name, buffer] of uploads) {
 		const src = "./images/" + name;
 		ensure(data.image === src || input.body.includes(src), "有图片未插入文章");
-		changes.push({ path: safe(root, ...postsDir, ...parts.slice(0, -1), "images", name), version: null, data: buffer });
+		const image = safe(root, ...postsDir, ...parts.slice(0, -1), "images", name);
+		// A recovered revision may include an upload already saved with the article.
+		if (existsSync(image) && revision(readFileSync(image)) === revision(buffer)) continue;
+		changes.push({ path: image, version: null, data: buffer });
+	}
+	if (previous && data.title !== previous.data.title) {
+		const links = await titleUpdates(root,id);
+		if (links.changes.length) {
+			ensure(input.linkStamp === links.stamp,"引用文章已变动，请重新核对后保存",409);
+			for (const change of links.changes) changes.push({...change,path:safe(root,...change.path.split("/"))});
+		}
 	}
 	// Re-check after decoding the uploads, before the synchronous write.
 	ensure(safe(root, ...postsDir, ...parts) === path, "文章路径发生变化");

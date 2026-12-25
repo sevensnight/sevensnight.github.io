@@ -99,6 +99,13 @@ export function commitFiles(changes) {
 				mkdirSync(dir);
 				directories.push(dir);
 			}
+			// Explicit null removes an existing, version-checked file within the
+			// same rollback boundary as any replacement files and Markdown edits.
+			if (data === null) {
+				ensure(version, "原文件不存在");
+				staged.push({ path, version, temp: null });
+				continue;
+			}
 			const temp = join(dirname(path), ".edit-" + randomUUID());
 			staged.push({ path, version, temp });
 			writeFileSync(temp, data, { flag: "wx" });
@@ -106,7 +113,8 @@ export function commitFiles(changes) {
 		for (const { path, version, temp } of staged) {
 			ensure(fileVersion(path) === version, "文件已在其他地方修改，请重新加载", 409);
 			const original = version === null ? null : readFileSync(path);
-			renameSync(temp, path);
+			if (temp === null) unlinkSync(path);
+			else renameSync(temp, path);
 			if (original === null) created.push(path);
 			else replaced.push({ path, data: original });
 		}
@@ -116,7 +124,7 @@ export function commitFiles(changes) {
 		for (const path of created) unlinkSync(path);
 		throw error;
 	} finally {
-		for (const { temp } of staged) if (existsSync(temp)) unlinkSync(temp);
+		for (const { temp } of staged) if (temp && existsSync(temp)) unlinkSync(temp);
 		// Only remove empty folders created by this save. Never recursively
 		// delete a folder another process may have populated in the meantime.
 		if (!complete) for (const dir of directories.reverse()) {

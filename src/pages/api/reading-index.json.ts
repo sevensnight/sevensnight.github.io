@@ -32,6 +32,7 @@ export async function GET() {
 					title: data.title,
 					date: formatDateToYYYYMMDD(data.published, data._publishedDateOnly),
 					category: data.category,
+					tags: data.tags,
 					description: summary.filter(Boolean).join("\n").slice(0, 380),
 				},
 			];

@@ -14,7 +14,7 @@ function setup() {
 	const scripts = [];
 	const styles = [];
 	const calls = [];
-	const window = { location: { pathname: "/" } };
+	const window = Object.assign(new EventTarget(), { location: { pathname: "/" }, navigator: { onLine: true } });
 	const elements = new Map();
 	const context = {
 		window,
@@ -55,6 +55,7 @@ function setup() {
 		},
 	};
 	return {
+		window,
 		scripts,
 		styles,
 		calls,
@@ -67,7 +68,8 @@ function setup() {
 				config: JSON.stringify({ envId: "demo", path: "/posts/id" }),
 			};
 			widget.target = {};
-			widget.querySelector = () => widget.target;
+			widget.offline = { hidden:true };
+			widget.querySelector = selector => selector === "[data-offline]" ? widget.offline : widget.target;
 			widget.isConnected = true;
 			widget.connectedCallback();
 			widget.leave = () => {
@@ -151,4 +153,24 @@ it("retries after a failed script load on the next page", async () => {
 	app.visit("/about/").show();
 	await app.finishLoading();
 	assert.equal(app.calls[0].path, "/about");
+});
+
+it("defers offline comments and retries only on the active page", async () => {
+	const app = setup();
+	app.window.navigator.onLine = false;
+	const old = app.visit("/first/");
+	old.show();
+	assert.equal(old.offline.hidden, false);
+	old.leave();
+	const current = app.visit("/second/");
+	current.show();
+	assert.equal(app.scripts.length, 0);
+	app.window.navigator.onLine = true;
+	app.window.dispatchEvent(new Event("online"));
+	assert.equal(current.offline.hidden, true);
+	assert.equal(old.offline.hidden, false);
+	assert.equal(app.scripts.length, 1);
+	await app.finishLoading();
+	assert.equal(app.calls.length, 1);
+	assert.equal(app.calls[0].path, "/second");
 });

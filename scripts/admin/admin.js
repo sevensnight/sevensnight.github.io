@@ -1,9 +1,12 @@
+import { icon, iconButton, btn, escapeHTML as escape } from "./studio.js";
 const $ = query => document.querySelector(query);
 const main = $("main");
 const nav = $("nav");
 const token = $('meta[name="editor-token"]').content;
 const views = {
 	posts: ["文章", "article-outline", "新建文章"],
+	drafts: ["私稿箱", "lock-person-outline"],
+	resources: ["资源管理", "inventory-2-outline"],
 	diary: ["日记", "book-outline", "写日记"],
 	albums: ["相册", "photo-library-outline", "新建相册"],
 	anime: ["追番", "movie-outline", "添加番剧"],
@@ -12,21 +15,13 @@ const views = {
 	check: ["发布前检查", "fact-check-outline"],
 };
 const groups = {
-	内容管理: ["posts", "diary", "albums"],
+	内容管理: ["posts", "drafts", "diary", "albums"],
 	个人空间: ["anime", "music", "friends"],
-	站点维护: ["check"],
+	站点维护: ["resources", "check"],
 };
 const units = { posts: "篇", diary: "篇", anime: "部", albums: "本", friends: "条", music: "首" };
 const statuses = { watching: "在看", completed: "看完", planned: "想看" };
 const layouts = { posts: "list", anime: "grid", albums: "grid" };
-const icon = name => `<svg aria-hidden="true"><use href="/icons.svg#${name}"></use></svg>`;
-const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({
-	"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-})[char]);
-const btn = (id, name, symbol, className = "") =>
-	`<button type="button" id="${id}" class="${className}">${symbol ? icon(symbol) : ""}${escape(name)}</button>`;
-const iconButton = (name, symbol, attributes) =>
-	`<button type="button" class="square" title="${name}" aria-label="${name}" ${attributes}>${icon(symbol)}</button>`;
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const split = value => value.split(/[,，\n]/).map(item => item.trim()).filter(Boolean);
 const uploads = new Map();
@@ -45,6 +40,8 @@ let save;
 let busy = false;
 let nextView;
 let currentForm;
+let draftSession;
+let privateMode = false;
 let filter = "all";
 let category = "";
 let query = "";
@@ -181,6 +178,8 @@ function reset() {
 	uploads.clear();
 	previewImages.clear();
 	currentForm = undefined;
+	draftSession = undefined;
+	privateMode = false;
 	window.scrollTo(0, 0);
 }
 
@@ -224,8 +223,9 @@ function values() {
 
 function changed() {
 	dirty = true;
+	draftSession?.schedule();
 	const status = $("#changes");
-	if (status) status.textContent = "未保存";
+	if (status) { status.textContent = "未保存"; status.title = ""; }
 }
 
 function header(title, count, actions = "") {
@@ -256,8 +256,16 @@ function editor(title, contents, persist) {
 		${contents}</form>`;
 	currentForm = main.querySelector("form");
 	currentForm.addEventListener("input", changed);
-	$("#back").onclick = () => run(() => navigate(current));
-	save = () => {
+	$("#back").onclick = () => run(() => navigate(privateMode ? "drafts" : current));
+	save = (toProject = false) => {
+		if (privateMode && !toProject) {
+			void run(async () => {
+				await draftSession.flush(true);
+				dirty = false;
+				toast("已存入本机私稿箱");
+			});
+			return;
+		}
 		// Only reveal the pane containing the first invalid field on small screens.
 		const invalid = currentForm.querySelector("input:invalid, select:invalid, textarea:invalid");
 		if (invalid) {
@@ -266,9 +274,17 @@ function editor(title, contents, persist) {
 		}
 		void run(async () => {
 			const fields = values();
+			if (privateMode) {
+				const notice = draftSession.diverged ? "项目文件在暂存后改过。继续会用这份私稿覆盖修改，取消可先查看版本历史。\n\n" : "";
+				if (!confirm(notice + (fields.draft
+					? "将私稿写入项目目录并移出私稿箱？草稿不会显示在网页上，但提交到公开仓库后源文件可见。"
+					: "将这份私稿作为公开文章写入项目并移出私稿箱？不会自动提交或推送。"))) return;
+			}
 			currentForm.inert = true;
 			try {
-				await persist(fields);
+				if (privateMode) await draftSession.verify();
+				const persisted = await persist(fields);
+				if (draftSession && persisted?.id) await draftSession.saved(persisted.id);
 				dirty = false;
 				await navigate(current);
 				toast("已保存到本地");
@@ -581,19 +597,37 @@ async function edit(index) {
 	const item = loaded.items[index];
 	listPosition = { y: window.scrollY, index, id: item?.id };
 	if (current !== "posts" && current !== "albums") return editItem(index, item ?? {});
-	const [{ bindPickers }, post] = await Promise.all([
+	const [{ bindPickers }, post, drafts] = await Promise.all([
 		import("./pickers.js"),
 		current === "posts" && item ? api("post", { id: item.id }) : null,
+		current === "posts" ? import("./drafts.js") : null,
 	]);
-	if (current === "posts") editPost(post);
+	if (current === "posts") editPost(post, drafts);
 	else editAlbum(item);
 	bindPickers(currentForm, screenScope.signal, { icon, today });
 }
 
+async function resumePrivate(item) {
+	const [{ bindPickers }, drafts, data] = await Promise.all([import("./pickers.js"), import("./drafts.js"), api("posts")]);
+	let post;
+	if (item?.postId) {
+		try { post = await api("post", { id: item.postId }); }
+		catch {
+			if (!confirm("原文无法打开。要将私稿作为独立的新文章打开吗？")) return;
+		}
+	}
+	current = "posts";
+	loaded = data;
+	listPosition = null;
+	editPost(post, drafts, item, true);
+	bindPickers(currentForm, screenScope.signal, { icon, today });
+}
+
 async function navigate(kind) {
-	if (dirty && !confirm("还有未保存的修改。要放弃这些修改并离开吗？")) return;
+	if (dirty && !confirm(draftSession ? "未写入的修改将保留在私稿箱，确认返回？" : "还有未保存的修改。要放弃这些修改并离开吗？")) return;
+	if (dirty && draftSession) await draftSession.flush();
 	const restore = currentForm && current === kind && listPosition;
-	const data = await (["anime", "diary", "friends"].includes(kind) ? api("list", { kind }) : api(kind));
+	const data = kind === "drafts" || kind === "resources" ? {} : await (["anime", "diary", "friends"].includes(kind) ? api("list", { kind }) : api(kind));
 	if (kind !== current) { query = category = ""; filter = "all"; order = "new"; page = 0; }
 	reset();
 	current = kind;
@@ -604,7 +638,20 @@ async function navigate(kind) {
 		if (button.dataset.view === kind) button.setAttribute("aria-current", "page");
 		else button.removeAttribute("aria-current");
 	}
+	if (kind === "drafts") return (await import("./drafts.js")).showDrafts(main, header, resumePrivate, run);
+	if (kind === "resources") return (await import("./resources.js")).showResources({ main, header, api, run, toast, signal: screenScope.signal });
 	if (kind === "check") return showChecks(data);
+	if (kind === "posts") {
+		const button = nav.querySelector('[data-view="drafts"]');
+		import("./drafts.js").then(m => m.draftCount()).then(count => {
+			button.querySelector("span").textContent = "私稿箱" + (count ? " · " + count : "");
+			if (count && current === "posts" && !currentForm) {
+				const hint = $("#message");
+				hint.innerHTML = `<button class="draft-alert" type="button">${icon("history")}私稿箱有 ${count} 份未写入的内容，点击查看${icon("chevron-right")}</button>`;
+				hint.querySelector("button").onclick = () => run(() => navigate("drafts"));
+			}
+		}).catch(() => toast("本机存储不可用，无法读取私稿", true));
+	}
 	renderList();
 	if (restore) {
 		window.scrollTo(0, restore.y);
@@ -634,21 +681,29 @@ async function refreshMusic() {
 	}
 }
 
-function showChecks(report) {
+async function showChecks(report) {
 	const { count, drafts, tracks, changes, issues } = report;
 	const checks = [["公开文章", count - drafts, "article-outline"], ["草稿", drafts, "drafts-outline"],
 		["可用曲目", tracks ?? "—", "headphones-outline"], ["变动文件", changes ?? "—", "folder-outline"]];
 	main.dataset.kind = "check";
 	main.innerHTML = header("发布前检查", null, btn("check", "重新检查", "sync", "primary")) +
-		`<section class="summary ${issues.length ? "warn" : ""}">
+		`<section id="local-report"><section class="summary ${issues.length ? "warn" : ""}">
 			${icon(issues.length ? "error-outline" : "check-circle")}
 			<div><h2>${issues.length ? issues.length + " 项需要确认" : "未发现需要处理的问题"}</h2>
 			<p>已检查文章、图片、站内链接和 Git 工作区。检查不会修改文件。</p></div></section>
 			${issues.length ? `<ul class="issues">${issues.map(issue => `<li>${icon("error-outline")}<span>${escape(issue)}</span></li>`).join("")}</ul>` : ""}
 			<dl class="checks">${checks.map(([key, value, glyph]) =>
 				`<div><dt>${icon(glyph)}${key}</dt><dd>${value}</dd></div>`).join("")}</dl>
-			<p class="list-note">外部链接与线上部署情况需要另外核对。</p>`;
+		</section>`;
 	$("#check").onclick = () => run(() => navigate("check"));
+	const signal = screenScope.signal;
+	const { showPublish } = await import("./publish.js");
+	if (signal.aborted) return;
+	return showPublish({ main,api,toast,signal,refresh:async tab => {
+		if (signal.aborted) return;
+		const reveal = await navigate("check");
+		reveal?.(tab);
+	} });
 }
 
 const uploader = `<input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple hidden>
@@ -758,7 +813,7 @@ function gallery(files, selected, pick, id) {
 	}
 }
 
-function editPost(post) {
+function editPost(post, drafts, recovery = null, asPrivate = false) {
 	const data = post?.data ?? { draft: true, comment: true, published: today() };
 	const options = (key, list) => `<datalist id="${key}">${[...new Set(list.filter(Boolean))].map(value =>
 		`<option value="${escape(value)}"></option>`).join("")}</datalist>`;
@@ -774,9 +829,17 @@ function editPost(post) {
 				iconButton(label, symbol, `data-tool="${key}"`)).join("")}</div>
 			<div class="paper">
 				<textarea id="body" aria-label="Markdown 正文" name="body" placeholder="开始写作…" spellcheck="false"></textarea>
-				<article class="preview" aria-label="正文预览" hidden></article>
+				<div class="preview-pane" hidden>
+					<div class="preview-bar" role="group" aria-label="预览选项"></div>
+					<article class="preview" aria-label="正文预览"></article>
+				</div>
 			</div>
-			<footer><span id="hint">Markdown</span><span id="wordcount"></span></footer>
+			<footer><div class="writing-tools">
+				${iconButton("版本历史", "history", 'id="draft-history"')}
+				<button type="button" id="keep-draft">${icon("save-as-outline")}<span>存入私稿</span></button>
+				<button type="button" id="project-save" hidden>${icon("folder-open-outline")}写入项目</button>
+				<span id="hint">Markdown</span>
+			</div><span id="wordcount"></span></footer>
 		</section>
 		<section class="fields options" id="post-options" aria-label="文章设置">
 			<div class="options-title"><h2>文章设置</h2>${iconButton("收起文章设置", "close", 'id="hide-settings"')}</div>
@@ -812,10 +875,18 @@ function editPost(post) {
 	</div>`, async fields => {
 		const { body, ...meta } = fields;
 		const photos = await encodeImages(name => body.includes("./images/" + name) || meta.image === "./images/" + name);
-		await api("savePost", { id: post?.id, version: post?.version, body, data: meta, uploads: photos });
+		let linkStamp;
+		if (post && post.data.title !== meta.title) {
+			const preview = await api("linkedTitles",{id:post.id});
+			if (preview.titles.length && !confirm("下列文章使用了旧标题双链，将一并改为稳定路径。确认保存？\n" + preview.titles.join("\n")))
+				throw new Error("已取消保存，编辑内容仍在");
+			linkStamp = preview.stamp;
+		}
+		const saved = await api("savePost", { id: post?.id, version: post?.version, body, data: meta, uploads: photos, linkStamp });
 		if (filter !== "all" && (filter === "draft") !== meta.draft) filter = "all";
 		if (category && category !== meta.category) category = "";
 		query = "";
+		return saved;
 	});
 	const body = $("#body");
 	body.value = post?.body ?? "";
@@ -829,12 +900,11 @@ function editPost(post) {
 
 	const optionsPanel = $("#post-options");
 	const settings = $("#settings");
-	const area = $(".preview");
+	const area = $(".preview-pane");
 	const form = currentForm;
 	const signal = screenScope.signal;
 	let mode = "edit";
-	let timer;
-	let generation = 0;
+	let timer, previewLoader;
 	const update = () => $("#wordcount").textContent = body.value.replace(/\s/g, "").length.toLocaleString() + " 字符";
 	function showOptions(show) {
 		if (show && mode === "split" && compact.matches) changeMode("edit");
@@ -860,22 +930,19 @@ function editPost(post) {
 	signal.addEventListener("abort", () => clearTimeout(timer));
 
 	async function renderPreview() {
-		const seq = ++generation;
-		const source = body.value;
 		try {
-			const preview = await api("preview", { body: source });
-			if (signal.aborted || seq !== generation || source !== body.value) return;
-			const top = area.scrollTop;
-			area.innerHTML = preview.html || '<p class="muted">还没有正文</p>';
-			for (const img of area.querySelectorAll("img[data-image]")) void showImage(img, img.dataset.image, post?.id);
-			area.scrollTop = top;
-		} catch (error) {
-			if (!signal.aborted && seq === generation) area.textContent = error.message;
-		}
+			previewLoader ??= import("./preview.js").then(({ createPreview }) => {
+				if (signal.aborted) return;
+				return createPreview({ form, body, signal, edit: () => changeMode("edit"),
+					render: (body, full) => api("preview", { body, full }),
+					showImage: (img, src) => showImage(img, src, post?.id),
+				});
+			});
+			await (await previewLoader)?.refresh();
+		} catch (e) { if (!signal.aborted) toast(e.message, true); }
 	}
 	function changeMode(next) {
 		clearTimeout(timer);
-		generation++;
 		mode = next;
 		form.dataset.mode = mode;
 		if (narrow.matches || mode === "split") showOptions(false);
@@ -884,7 +951,7 @@ function editPost(post) {
 		$("#preview").setAttribute("aria-pressed", String(mode === "preview"));
 		$("#split").setAttribute("aria-pressed", String(mode === "split"));
 		$("#edit-mode").setAttribute("aria-pressed", String(mode === "edit"));
-		$("#hint").textContent = mode === "edit" ? "Markdown" : "Markdown 预览 · 公式与主题效果请在博客中查看";
+		$("#hint").textContent = mode === "edit" ? "Markdown" : "快速预览";
 		if (!area.hidden) void renderPreview();
 	}
 	$("#edit-mode").onclick = () => changeMode("edit");
@@ -894,7 +961,7 @@ function editPost(post) {
 		update();
 		if (mode === "split") {
 			clearTimeout(timer);
-			timer = setTimeout(renderPreview, 320);
+			timer = setTimeout(renderPreview, area.querySelector("iframe:not([hidden])") ? 620 : 320);
 		}
 	};
 	update();
@@ -922,13 +989,54 @@ function editPost(post) {
 			link: "[" + (selected || "链接文字") + "](https://)",
 		}[key]);
 	};
-	enableImages(names => {
-		insert(names.map(name => "\n![图片](./images/" + name + ")\n").join(""));
+	function redrawPhotos() {
 		gallery([...uploads.keys()], image.value.replace("./images/", ""), name => {
 			image.value = "./images/" + name;
 			void refreshCover();
 		});
+	}
+	enableImages(names => {
+		insert(names.map(name => "\n![图片](./images/" + name + ")\n").join(""));
+		redrawPhotos();
 	});
+	function capture() {
+		const data = {};
+		for (const field of form.elements) {
+			if (!field.name || field.name === "body") continue;
+			data[field.name] = field.type === "checkbox" ? field.checked : field.value;
+		}
+		return { data, body: body.value, time: Date.now(), files: Array.from(uploads, ([name, { file }]) => ({ name, file })) };
+	}
+	function restore(snap) {
+		for (const [name, value] of Object.entries(snap.data)) {
+			const field = form.elements.namedItem(name);
+			if (!field) continue;
+			if (field.type === "checkbox") field.checked = value;
+			else field.value = value;
+			if (field.hasAttribute("data-date")) field.dispatchEvent(new Event("input"));
+		}
+		for (const item of uploads.values()) URL.revokeObjectURL(item.url);
+		uploads.clear();
+		for (const { name, file } of snap.files) uploads.set(name, { file, url: URL.createObjectURL(file) });
+		body.value = snap.body;
+		body.dispatchEvent(new Event("input", { bubbles: true }));
+		if (mode === "preview") void renderPreview();
+		if (snap.data.series) form.elements.series.closest("details").open = true;
+		if (snap.data.description) form.elements.description.closest("details").open = true;
+		redrawPhotos();
+		void refreshCover();
+	}
+	privateMode = asPrivate;
+	if (privateMode) {
+		$("#keep-draft").hidden = true;
+		$("#project-save").hidden = false;
+		$("#project-save").onclick = () => save(true);
+		const button = form.querySelector("button[type=submit]");
+		button.title = "存入私稿箱 (Ctrl + S)";
+		button.querySelector("span").textContent = "保存私稿";
+	}
+	draftSession = drafts.trackDraft({ form, post, signal, capture, restore, recovery, toast, privateMode });
+	if (recovery) dirty = false;
 	if (!post) $(".title").focus();
 }
 

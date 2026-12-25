@@ -103,8 +103,10 @@
     "fonteditor-core": "^2.6.3",
     "glob": "^13.0.6",
     "hast-util-from-html": "2.0.3",
+    "mdast-util-from-markdown": "2.0.3",
     "postcss-import": "^16.1.1",
-    "postcss-nesting": "^14.0.0"
+    "postcss-nesting": "^14.0.0",
+    "rehype-expressive-code": "0.44.1"
   },
   "packageManager": "pnpm@11.5.3"
 }

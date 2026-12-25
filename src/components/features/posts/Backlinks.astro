@@ -1,0 +1,36 @@
+---
+import { Icon } from "astro-icon/components";
+import { incomingLinks } from "@/utils/post-references";
+
+interface Props { url: string }
+const links = await incomingLinks(Astro.props.url);
+---
+{links.length > 0 && (
+	<section class="incoming-links" aria-label="引用本文" data-pagefind-ignore>
+		<h2><Icon name="material-symbols:link-rounded" />引用本文 <span>{links.length}</span></h2>
+		<ul>
+			{links.map(item => <li>
+				<a href={item.url} data-preview-post>
+					<strong>{item.title}</strong>
+					{item.excerpt && <span>{item.excerpt}</span>}
+				</a>
+				<button type="button" title="对照引用段落" aria-label={`对照阅读 ${item.title}`} data-compare-url={item.url}>
+					<Icon name="material-symbols:chrome-reader-mode-outline-rounded" />
+				</button>
+			</li>)}
+		</ul>
+	</section>
+)}
+<style>
+	.incoming-links { margin-block: 1.75rem; padding-top: 1.1rem; border-top: 1px dashed var(--line-divider); color: var(--content-meta); }
+	h2,li,button { display: flex; align-items: center; gap: .55rem; }
+	h2 { margin: 0 0 .6rem; color: var(--content-header); font-size: 1.08rem; }
+	h2 span { font-size: .83rem; color: var(--btn-content); }
+	li { padding: .25rem; border-radius: .85rem; }
+	li:hover { background: var(--btn-regular-bg); }
+	a { display: grid; flex: 1; gap: .25rem; padding: .55rem .7rem; min-width: 0; overflow-wrap: anywhere; }
+	strong { color: var(--btn-content); }
+	a span { font-size: .9rem; }
+	button { color: var(--btn-content); padding: .65rem; font-size: 1.25rem; border-radius: .65rem; cursor: pointer; }
+	button:hover { background: var(--card-bg); }
+</style>

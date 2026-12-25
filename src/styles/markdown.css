@@ -73,6 +73,156 @@
     }
   }
 
+  /* 正文始终继承文章字体。只改变行内记号，避免干扰链接、表格和代码块。 */
+  :is(.prose-parameters, .prose-definition, .prose-sequence) {
+    line-break: strict;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+
+    code:where(:not(a code)) {
+      /* 短术语整体换行，超过整栏的内容才在内部折行。 */
+      display: inline-block;
+      vertical-align: baseline;
+      text-indent: 0;
+      word-break: normal;
+      text-wrap: balance;
+      margin-inline: .18em;
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      color: inherit;
+      font-size: .92em;
+      font-weight: 500;
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .prose-sequence {
+    display: block;
+    code:not(a code, .prose-symbol, .prose-coordinate, .prose-number, .prose-repeated) {
+      color: var(--btn-content);
+    }
+    > small {
+      display: block;
+      margin-block-start: .26em;
+      font-size: .94em;
+      color: color-mix(in srgb, currentColor 86%, transparent);
+      text-wrap: pretty;
+    }
+    > small code.prose-expression {
+      padding-inline: .35em;
+      border-radius: .35em;
+      background: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+  }
+  .prose-phrases {
+    word-break: keep-all;
+    text-wrap: balance;
+    :is(strong, .prose-primed, .prose-repeated) {
+      display: inline-block;
+      max-inline-size: calc(100% - .5em);
+      word-break: normal;
+    }
+    strong { color: var(--btn-content); }
+    small { word-break: normal; }
+  }
+  :is(.prose-definition, .prose-sequence) {
+    code:is(.prose-symbol, .prose-coordinate) {
+      font: italic 1.12em/1.1 Cambria, Georgia, "Times New Roman", serif;
+    }
+    code.prose-number { font-variant-numeric: tabular-nums; }
+  }
+
+  .prose-parameters {
+    margin-block: 1.5em;
+    p { margin-block: .7em; }
+    em { font: italic 1.12em/1.1 Cambria, Georgia, "Times New Roman", serif; }
+    .prose-parameter-title {
+      display: flex;
+      align-items: center;
+      gap: .55em;
+      margin: 0 0 .65em;
+      font-size: 1.23em;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--tw-prose-headings);
+      &::before {
+        content: "";
+        width: .23em;
+        height: .95em;
+        border-radius: .2em;
+        background: var(--primary);
+      }
+    }
+  }
+
+  /* 段首术语留在原句中，混合列表与有序步骤保留原来的编号和标点。 */
+  .prose-term {
+    font-weight: 600;
+    color: var(--btn-content);
+    :is(code, strong) { color: inherit; margin: 0; font-weight: inherit; }
+  }
+  .prose-separator { margin-inline-end: .2em; }
+  .prose-meaning > code:first-child { margin-inline-start: 0; }
+
+  /* 较长的小节标题和函数签名单独占一行，下方保留完整正文宽度。 */
+  :is(.prose-signatures, .prose-passages) {
+    > li { margin-block: .95em; }
+    .prose-term { display: block; margin-block-end: .15em; }
+    .prose-meaning { display: block; }
+  }
+  .prose-passages .prose-term { color: var(--tw-prose-headings); font-size: 1.05em; }
+  :is(.prose-definitions, .prose-signatures, .prose-passages) .prose-separator {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  /* 只有成组参数需要共享列宽，正文区过窄时自动上下排列。 */
+  ul.prose-definitions {
+    list-style: none;
+    padding-inline-start: 0;
+    margin-block: .95em;
+    container: definition / inline-size;
+    > li { padding-inline-start: 0; margin-block: .72em; }
+    > li > p { margin-block: 0; }
+    .prose-definition {
+      display: grid;
+      grid-template-columns: min(36%, var(--term-width, 7.35em)) minmax(0, 1fr);
+      align-items: baseline;
+    }
+    .prose-term { padding-inline-end: .72em; }
+    .prose-meaning {
+      padding-inline-start: 1.2em;
+      position: relative;
+      &::before {
+        position: absolute;
+        content: "";
+        inset: .34em auto .34em 0;
+        inline-size: 1px;
+        background: color-mix(in srgb, var(--primary) 30%, transparent);
+      }
+    }
+  }
+  .prose-compact { --term-width: 3.5em; }
+  .prose-wide { --term-width: 11em; }
+  @container definition (max-width: 22em) {
+    ul.prose-definitions {
+      :is(.prose-term, .prose-meaning) { grid-column: 1 / -1; padding-inline: 0; }
+      .prose-meaning::before { display: none; }
+    }
+  }
+  @container definition (max-width: 34em) {
+    ul.prose-wide {
+      :is(.prose-term, .prose-meaning) { grid-column: 1 / -1; padding-inline: 0; }
+      .prose-meaning::before { display: none; }
+    }
+  }
+
   /* --- 标题间距 --- */
   :is(h1, h2, h3) {
     @apply mt-4 mb-2;
@@ -295,6 +445,200 @@
     display: block;
     padding-right: 3rem;
     box-sizing: border-box;
+  }
+}
+
+/* 仅限文章正文和同一渲染管线的编辑器预览。标题、图注、表格和代码块保留主题排版。 */
+.custom-md.markdown-content {
+  --prose-accent: color-mix(in oklab, var(--btn-content) 84%, var(--tw-prose-body));
+  --prose-focus: color-mix(in oklab, var(--btn-content) 72%, var(--tw-prose-headings));
+  --prose-wash: color-mix(in oklab, var(--primary) 9%, transparent);
+
+  .dark & { --prose-wash: color-mix(in oklab, var(--primary) 13%, transparent); }
+
+  :is(p, li, h1, h2, h3, h4, h5, h6) {
+    overflow-wrap: anywhere;
+  }
+
+  /* 只有连续叙述才缩进。图文、公式、引文和列表各自保持原本的起点。 */
+  & > p, .markdown-section > p {
+    margin-block: .92em;
+    line-break: strict;
+    text-wrap: pretty;
+  }
+  p.prose-indent, .prose-flow > li.prose-indent { text-indent: 2em; }
+  .prose-end { white-space: nowrap; }
+
+  :is(p, li) :is(strong, .prose-label):not(a *, code *, .prose-term *, .prose-phrases *) {
+    font-weight: 700;
+    color: var(--prose-focus);
+  }
+  /* 同组短项共享首行的提示语，第二、三行与第一行的内容对齐。 */
+  p:has(> .prose-entry) {
+    display: grid;
+    grid-template-columns: 3.15em minmax(0, 1fr);
+    align-items: baseline;
+    & + p:has(> .prose-entry) { margin-block-start: .24em; }
+    &:has(+ p > .prose-entry) { margin-block-end: .24em; }
+    .prose-entry { grid-column: 2; text-wrap: balance; }
+    .prose-entry strong { color: var(--btn-content); }
+  }
+  :is(p, li) u {
+    text-decoration-color: var(--primary);
+    text-underline-offset: .2em;
+    text-decoration-skip-ink: auto;
+  }
+  p.prose-lead, .prose-flow > li.prose-lead {
+    margin-block: 1.15em .38em;
+    & + :is(p, ul, ol, li) { margin-block-start: .38em; }
+  }
+
+  /* 续行和首行对齐。专用的分行参数、长签名、步骤列表沿用各自的行距。 */
+  :is(ul, ol):not(.prose-definitions, .prose-passages, .prose-signatures, .prose-flow, .contains-task-list, table *) {
+    margin-block: .92em;
+    padding-inline-start: 1.78em;
+    list-style-position: outside;
+    & > li {
+      padding-inline-start: .22em;
+      margin-block: .52em;
+      line-break: strict;
+      text-wrap: pretty;
+    }
+    & > li > p { margin-block: .42em; }
+  }
+  li > :is(ul, ol):not(.prose-definitions, .prose-passages, .prose-signatures, .contains-task-list) {
+    margin-block: .35em;
+    padding-inline-start: 1.32em;
+  }
+  li > ul:not(.prose-definitions, .prose-passages, .prose-signatures, .contains-task-list) { list-style-type: circle; }
+
+  /* 独立说明、连续叙述和已分行的术语不需要重复的项目符号。
+     仅调整第一层，下面真正并列的选项仍保留缩进和标记。 */
+  ul:is(.prose-flow, .prose-passages, .prose-signatures) {
+    list-style: none;
+    padding-inline-start: 0;
+    margin-block: .92em;
+    & > li { padding-inline-start: 0; }
+  }
+  ul.prose-flow > li {
+    margin-block: .78em;
+    line-break: strict;
+    text-wrap: pretty;
+    & > p { margin-block: .54em; }
+    & > ul:not(.prose-definitions, .prose-passages, .prose-signatures, .contains-task-list) { list-style-type: disc; }
+    & > ul:is(.prose-signatures, .prose-passages) { padding-inline-start: 1.1em; }
+  }
+
+  blockquote:not(.admonition) {
+    padding-inline-start: .98em;
+    margin-block: .94em;
+    & > p { margin-block: .48em; }
+    & + blockquote:not(.admonition) { margin-block-start: -.24em; }
+  }
+
+  /* 带代码的提示标题按一句话排版，避免 flex 单独压缩并裁掉代码。 */
+  .admonition > .bdm-title:has(code) {
+    display: block;
+    overflow-wrap: anywhere;
+    code { display: inline-block; overflow: visible; line-height: 1.32; vertical-align: baseline; }
+  }
+
+  /* 只点染孤立的行内代码。密集句、变量、参数名不重复铺底色。 */
+  :is(p, li) > code:not(a *, pre *, table *, .prose-parameters *, .prose-sequence *, .prose-definition *, .expressive-code *),
+  :is(p, li) > :is(strong, em, del, .prose-tail) > code.prose-notation {
+    font-size: .915em;
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--prose-accent);
+    background: var(--prose-wash);
+    margin-inline: .1em;
+    padding: .065em .26em;
+    border-radius: .29em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    &.prose-cjk { font-family: var(--font-sans); }
+    &:is(.prose-path, .prose-long) { padding: 0; margin-inline: .15em; background: none; }
+    /* inline-block 自适应可用宽度。带尾标点时由 .prose-tail 整体限宽，
+       再按百分比扣一次边距会把末字挤到下一行。 */
+    &:not(.prose-path, .prose-long) {
+      display: inline-block;
+      text-wrap: balance;
+      text-indent: 0;
+      vertical-align: baseline;
+      &.prose-notation:not(.prose-unit, .prose-cjk) { word-break: break-all; }
+    }
+    /* 与公式同句的标识符只用字形和主题色区分，不在中文行间反复铺底。 */
+    &.prose-notation {
+      margin-inline: 0;
+      padding: 0;
+      background: none;
+      color: color-mix(in oklab, var(--btn-content) 76%, var(--tw-prose-body));
+      font-weight: 550;
+      &:is(strong > code) { font-weight: inherit; }
+      &.prose-gap-start { margin-inline-start: .23em; }
+      &.prose-gap-end { margin-inline-end: .23em; }
+    }
+  }
+  /* 句中的单字母变量沿用正文颜色。普通数字和字母标签直接继承正文字体。 */
+  var.prose-variable {
+    font: italic 1.06em/1 Cambria, Georgia, "Times New Roman", serif;
+    color: inherit;
+  }
+
+  /* 标点留在公式或代码旁边。宽公式仍在自己的容器内滚动。 */
+  .prose-tail {
+    display: inline-flex;
+    max-inline-size: 100%;
+    align-items: last baseline;
+    text-indent: 0;
+    & > :first-child { min-inline-size: 0; }
+  }
+
+  /* 同一篇里的随文公式保持同一字号，独立公式和查看器使用原尺寸。 */
+  &:has(.prose-mixed) :is(p, li):not(.prose-equation, table *, .prose-parameters *) {
+    &, & > .prose-tail {
+      & > .katex, & > :is(.prose-math-run, strong, em, del) > .katex { font-size: 1.12em; }
+      & > .prose-math-run { padding-block: .16em; }
+    }
+  }
+  .prose-term { font-weight: 700; }
+  .prose-term code { font-weight: 600; }
+  .prose-sequence > small { margin-block-start: .36em; }
+
+  /* 原文中按空格对齐的两段示意保留换行和列宽，颜色交给主题。 */
+  pre.prose-verbatim {
+    white-space: pre;
+    max-width: 100%;
+    padding: 1em;
+    overflow-x: auto;
+    font-family: var(--ec-codeFontFml, var(--font-jetbrains-mono, monospace));
+    color: var(--tw-prose-body);
+    background: var(--codeblock-bg);
+    border: 1px solid var(--line-divider);
+    border-radius: .4em;
+  }
+
+  @media screen {
+    & > p, .markdown-section > p, .prose-flow > li { line-height: var(--reader-leading, 1.9); }
+    li, .prose-meaning { line-height: var(--reader-leading, 1.84); }
+    .prose-sequence { line-height: var(--reader-leading, 1.86); }
+    blockquote:not(.admonition) > p { line-height: var(--reader-leading, 1.82); }
+
+    /* 独占一行的行内公式保持原有 KaTeX 节点和编号规则。 */
+    .prose-equation > .katex, .prose-math-run {
+      display: inline-block;
+      max-width: 100%;
+      overflow: auto hidden;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: thin;
+      vertical-align: middle;
+      padding-block: .3em;
+      & > :is(.katex-html, .katex) { display: block; width: max-content; white-space: nowrap; }
+    }
   }
 }
 

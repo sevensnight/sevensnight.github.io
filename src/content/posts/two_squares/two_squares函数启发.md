@@ -108,8 +108,8 @@ print(p,q)
 高斯整数环(ring of Gauss integers)是[欧氏环](https://baike.baidu.com/item/%E6%AC%A7%E6%B0%8F%E7%8E%AF/19003680?fromModule=lemma_inlink)的一个著名例子,设 $\mathbb{Z}[i] = \{ a + bi \mid a, b \in \mathbb{Z}, i = \sqrt{-1} \}$ ( $a$ , $b$ 是整数, $i$ 为虚数单位), $\mathbb{Z}[i]$ 对通常数的加法和乘法构成一个整环,称为高斯整数环,而将 $a +bi → a^2+b^2$ 是从 $\mathbb{Z}[i] \setminus \{0\}$ 到非负整数集的映射,并且这个映射满足欧氏环定义的条件,因此, $\mathbb{Z}[i]$ 也是欧氏环
 :::
 实现原理如下:
-+ **`费马平方和定理`**:一个大于 $1$ 的正整数 $n$ 可以表示为两个平方数之和,当且仅当在它的质因数分解中,所有模 $4$ 余 $3$ 的素数的幂次都是偶数
-+ **`高斯整数分解`**:在 $\mathbb{Z}[i]$ 中,模 $4$ 余 $1$ 的素数 $p$ 可以分解为 $\pi \cdot \overline{\pi}$ ,其中 $\pi$ 和 $\overline{\pi}$ 是共轭的高斯素数
++ **`费马平方和定理`**：一个大于 $1$ 的正整数 $n$ 可以表示为两个平方数之和,当且仅当在它的质因数分解中,所有模 $4$ 余 $3$ 的素数的幂次都是偶数
++ **`高斯整数分解`**：在 $\mathbb{Z}[i]$ 中,模 $4$ 余 $1$ 的素数 $p$ 可以分解为 $\pi \cdot \overline{\pi}$ ,其中 $\pi$ 和 $\overline{\pi}$ 是共轭的高斯素数
 
 + 具体数论求解原理不解释了,下方是实现代码 [sum of 2 squares - ASKSAGE: Sage Q&A Forum](https://ask.sagemath.org/question/76636/sum-of-2-squares/)
 

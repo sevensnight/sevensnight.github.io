@@ -16,6 +16,7 @@ const config = {
 	class="twikoo-container"
 	data-config={JSON.stringify(config)}
 >
+	<p hidden role="status" data-offline>网络已断开，恢复连接后会自动加载评论。</p>
 	<div id="tcomment"></div>
 </mizuki-twikoo>
 
@@ -84,9 +85,24 @@ const config = {
 			disconnectedCallback() {
 				this.observer?.disconnect();
 				this.observer = null;
+				if (this.reconnect) {
+					window.removeEventListener("online", this.reconnect);
+					this.reconnect = null;
+				}
 			}
 
 			async mountComments() {
+				// Keep an offline visit readable without starting the comment SDK.
+				if (window.navigator?.onLine === false) {
+					this.querySelector("[data-offline]").hidden = false;
+					this.reconnect = () => {
+						this.reconnect = null;
+						if (this.isConnected) this.mountComments();
+					};
+					window.addEventListener("online", this.reconnect, { once: true });
+					return;
+				}
+				this.querySelector("[data-offline]").hidden = true;
 				try {
 					const api = await loadTwikoo();
 					// 加载期间可能已切换页面，只挂载到本实例的节点。

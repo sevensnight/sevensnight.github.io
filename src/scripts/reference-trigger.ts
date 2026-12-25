@@ -17,6 +17,7 @@ function open(anchor: HTMLElement, pinned: boolean) {
 	let url: URL | null = null;
 	try {
 		if (anchor instanceof HTMLAnchorElement) url = new URL(anchor.href);
+		else if (anchor.dataset.compareUrl) url = new URL(anchor.dataset.compareUrl,location.href);
 	} catch {
 		return;
 	}
@@ -71,11 +72,24 @@ document.addEventListener("pointerover", e => {
 
 document.addEventListener("click", event => {
 	if (!(event.target instanceof Element)) return;
+	const exact = event.target.closest<HTMLElement>("button[data-compare-url]");
+	if (exact) {
+		open(exact,true);
+		return;
+	}
 	const button = event.target.closest<HTMLButtonElement>("[data-compare]");
 	if (button) {
 		if (pane?.pinned()) dismiss();
 		else open(button, true);
 	}
+});
+
+document.addEventListener("study:compare", event => {
+	const trigger = document.querySelector<HTMLElement>("#post-container [data-compare]");
+	if (!trigger || !(event instanceof CustomEvent) || typeof event.detail !== "string") return;
+	trigger.dataset.compareUrl = event.detail;
+	open(trigger,true);
+	delete trigger.dataset.compareUrl;
 });
 
 document.addEventListener("keydown", event => {

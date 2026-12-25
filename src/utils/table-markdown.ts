@@ -2,11 +2,11 @@
 // selection. KaTeX contains both visual and accessible copies of every formula.
 function cellText(cell: HTMLTableCellElement): string {
 	const copy = cell.cloneNode(true) as HTMLTableCellElement;
-	for (const formula of copy.querySelectorAll(".katex")) {
-		const source = formula.querySelector(
-			'annotation[encoding="application/x-tex"]',
-		);
-		if (source) formula.replaceWith("$" + source.textContent + "$");
+	for (const formula of copy.querySelectorAll(".katex,[data-prose-tex]")) {
+		const source =
+			formula.getAttribute("data-prose-tex") ??
+			formula.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
+		if (source) formula.replaceWith(`$${source}$`);
 	}
 	for (const image of copy.querySelectorAll("img"))
 		image.replaceWith(image.alt);

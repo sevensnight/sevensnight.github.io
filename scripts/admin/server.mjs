@@ -12,13 +12,15 @@ import { collectFreeTracks } from "../prepare-music.mjs";
 import { editorTheme } from "./theme.mjs";
 import { albumPhoto, listAlbums, listTable, saveAlbum, saveItem } from "./collections.mjs";
 import { commitFiles, EditorError, ensure, revision, safe } from "./files.mjs";
-import { getPost, listPosts, postIssues, postThumbnail, preview, savePost } from "./posts.mjs";
+import { getPost, linkedTitles, listPosts, postIssues, postThumbnail, preview, savePost } from "./posts.mjs";
 
 const assets = new Map([
 	["/", ["index.html", "text/html"]],
 	["/style.css", ["style.css", "text/css"]],
 	["/admin.js", ["admin.js", "text/javascript"]],
 	["/pickers.js", ["pickers.js", "text/javascript"]],
+	["/studio.css", ["studio.css", "text/css"]],
+	...["studio", "drafts", "preview", "resources", "publish"].map(name => ["/" + name + ".js", [name + ".js", "text/javascript"]]),
 	["/palette.js", ["palette.js", "text/javascript"]],
 	["/theme-worker.js", ["theme-worker.js", "text/javascript"]],
 ]);
@@ -31,6 +33,11 @@ const iconNames = [
 	"sync", "check", "check-circle", "error-outline", "cloud-upload-outline", "description-outline",
 	"edit-note", "vertical-split-outline", "visibility-outline", "tune", "format-h2", "format-bold", "format-italic",
 	"format-list-bulleted", "format-quote", "code", "link", "image-outline",
+	"history", "settings-backup-restore", "delete-outline", "save-as-outline", "lock-person-outline",
+	"inventory-2-outline", "folder-open-outline", "file-present-outline", "image-search-outline",
+	"compare-arrows", "open-in-new", "download", "arrow-forward", "keyboard-arrow-right",
+	"desktop-windows-outline", "tablet-android-outline", "phone-android-outline", "find-in-page-outline",
+	"publish", "warning-outline", "verified-outline", "schedule", "link-off", "done-all", "manage-search",
 ];
 
 function sprite() {
@@ -79,15 +86,28 @@ function checkChanges(root) {
 	return report;
 }
 
-function workspace(root, refresh) {
+function workspace(root, refresh, server) {
 	let pending;
+	let media;
+	let publisher;
+	server.once("close", () => publisher?.close());
 	let refreshing = false;
 	return async input => {
+		if (typeof input?.action === "string" && input.action.startsWith("publish")) {
+			publisher ??= (await import("./publish.mjs")).createPublisher(root);
+			return publisher(input);
+		}
+		if (typeof input?.action === "string" && input.action.startsWith("resource")) {
+			media ??= (await import("./resources.mjs")).createMedia(root);
+			return media(input);
+		}
 		switch (input?.action) {
 			case "posts": return { items: listPosts(root) };
 			case "post": return getPost(root, input.id);
+			case "linkedTitles": return linkedTitles(root,input.id);
 			case "savePost": return savePost(root, input);
-			case "preview": return preview(input.body);
+			case "preview": return input.full
+				? (await import("./render.mjs")).renderArticle(root, input.body) : preview(input.body);
 			case "postImage": return postThumbnail(root, input);
 			case "list": return listTable(root, input.kind);
 			case "saveItem": return saveItem(root, input);
@@ -147,7 +167,6 @@ async function jsonBody(request) {
 export function createEditor(directory, refresh = collectFreeTracks) {
 	const root = realpathSync.native(directory);
 	const token = randomBytes(32).toString("hex");
-	const handle = workspace(root, refresh);
 	const icons = sprite();
 	let scenery;
 	const theme = editorTheme(root);
@@ -156,7 +175,7 @@ export function createEditor(directory, refresh = collectFreeTracks) {
 		response.setHeader("X-Content-Type-Options", "nosniff");
 		response.setHeader("Referrer-Policy", "no-referrer");
 		response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-		response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+		response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 		response.setHeader("Content-Type", "application/json; charset=utf-8");
 		try {
 			const host = "127.0.0.1:" + request.socket.localPort;
@@ -176,6 +195,9 @@ export function createEditor(directory, refresh = collectFreeTracks) {
 				return response.end();
 			}
 			if (request.method === "GET") {
+				if (/^\/(?:article-frame(?:\.css)?|article-theme\.css|article-cjk\.woff2|fonts\/KaTeX_[a-zA-Z0-9-]+\.woff2)$/.test(request.url)) {
+					return (await import("./article-frame.mjs")).articleAsset(root, request.url, response);
+				}
 				if (request.url === "/theme-events") {
 					ensure(request.headers["sec-fetch-site"] === "same-origin" || origin === "http://" + host, "来源不匹配", 403);
 					return theme.subscribe(response);
@@ -205,7 +227,8 @@ export function createEditor(directory, refresh = collectFreeTracks) {
 				response.setHeader("Content-Type", type + "; charset=utf-8");
 				const body = readFileSync(new URL(name, import.meta.url), "utf8");
 				if (name !== "index.html") return response.end(body);
-				return response.end(body.replace("__EDITOR_TOKEN__", token).replace("__SITE_THEME__", theme.snapshot()));
+				return response.end(body.replace("__EDITOR_TOKEN__", token).replace("__SITE_THEME__", theme.snapshot())
+					.replace("__WORKSPACE__", revision(root).slice(0, 24)));
 			}
 			ensure(request.url === "/api" && request.method === "POST", "不支持的操作", 405);
 			ensure(origin === "http://" + host && request.headers["x-editor-token"] === token, "本地会话已失效，请刷新页面", 403);
@@ -216,6 +239,7 @@ export function createEditor(directory, refresh = collectFreeTracks) {
 			response.end(JSON.stringify({ error: error instanceof EditorError ? error.message : "本地文件格式或读写异常，请检查文件和权限" }));
 		}
 	});
+	const handle = workspace(root, refresh, server);
 	server.once("close", () => theme.close());
 	return server;
 }

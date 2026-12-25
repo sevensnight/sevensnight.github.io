@@ -26,6 +26,7 @@ import SeriesNav from "./SeriesNav.astro";
 import { getPostPublicDescription } from "@utils/post-card-content";
 import { resolvePostCoverSource } from "@utils/post-cover-source";
 import ReadingTools from "./ReadingTools.astro";
+import Backlinks from "./Backlinks.astro";
 import { getFileDirFromPath, getPostUrl, removeFileExtension } from "@utils/url-utils";
 import {
 	licenseConfig,
@@ -295,6 +296,7 @@ const jsonLd = {
 				)
 			}
 
+			{!isEncrypted && !entry.data.draft && !entry.data.hideHomeContent && <Backlinks url={getPostUrl(entry)} />}
 			{
 				shareConfig.enable && (
 					<ShareCard

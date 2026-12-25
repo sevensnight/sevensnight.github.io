@@ -210,12 +210,18 @@ importers:
       hast-util-from-html:
         specifier: 2.0.3
         version: 2.0.3
+      mdast-util-from-markdown:
+        specifier: 2.0.3
+        version: 2.0.3
       postcss-import:
         specifier: ^16.1.1
         version: 16.1.1(postcss@8.5.21)
       postcss-nesting:
         specifier: ^14.0.0
         version: 14.0.0(postcss@8.5.21)
+      rehype-expressive-code:
+        specifier: 0.44.1
+        version: 0.44.1
 
 packages:
 
