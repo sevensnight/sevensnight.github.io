@@ -1,6 +1,7 @@
 import { mount, unmount } from "svelte";
 import ReferencePane from "@/components/features/posts/ReferencePane.svelte";
 import { codeTarget, parseCodeAnchor } from "@/utils/reading-anchor";
+import { codeLines } from "./code-lines";
 
 import { catalog, type ReadingEntry } from "./study/catalog";
 export { catalog, type ReadingEntry };
@@ -104,8 +105,8 @@ function copyText(source: Node, parent: Element, limit: { nodes: number; chars: 
 	const tag = source.localName;
 	let out = parent;
 	if (tag === "pre") {
-		const lines = source.querySelectorAll(".ec-line .code");
-		const code = lines.length ? [...lines].slice(0, 100).map(line => line.textContent).join("\n") : source.textContent ?? "";
+		const lines = codeLines(source);
+		const code = lines.length ? lines.slice(0, 100).join("\n") : source.textContent ?? "";
 		const pre = document.createElement("pre");
 		pre.textContent = code.slice(0, Math.min(limit.chars, 5000));
 		if (lines.length > 100 || pre.textContent.length < code.length) limit.clipped = true;
@@ -141,13 +142,13 @@ export function showSection(panel: HTMLElement, body: HTMLElement, heading?: HTM
 		const target = heading.closest("p,li,blockquote,td") ?? heading;
 		const code = lineAnchor && codeTarget(body,lineAnchor);
 		if (code) {
-			const lines = code.frame.querySelectorAll("pre .ec-line .code");
+			const lines = codeLines(code.frame);
 			const start = Math.max(1,code.start - 3);
 			const end = Math.min(code.end === 1 ? 70 : code.end + 3,start + 99,lines.length);
 			const pre = document.createElement("pre");
 			for (let i=start; i<=end && budget.chars>0; i++) {
 				const line = document.createElement(i>=code.start && i<=code.end ? "mark" : "span");
-				line.textContent = i + "  " + (lines[i-1].textContent || "").slice(0,budget.chars) + "\n";
+				line.textContent = i + "  " + lines[i-1].slice(0,budget.chars) + "\n";
 				budget.chars -= line.textContent.length;
 				pre.append(line);
 			}

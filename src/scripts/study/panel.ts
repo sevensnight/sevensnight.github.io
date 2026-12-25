@@ -1,7 +1,7 @@
 import { articleLink, publicArticle } from "../../utils/reading-anchor";
 import { showArticleDialog } from "../article-dialog";
 import { copyText } from "../clipboard";
-import { readPosition, requestResume, restorePosition } from "../reading-position";
+import { readPosition, requestResume } from "../reading-position";
 import { catalog, type ReadingEntry } from "./catalog";
 import { indexes, type Category, type Entry } from "./indexes";
 import {
@@ -100,7 +100,7 @@ export async function showStudy(request: string, body?: HTMLElement) {
 		<div class="study-filters"><input type="search" autocomplete="off" aria-label="搜索阅读中心" autofocus><div class="study-selectors"></div></div>
 		<div class="study-modes"></div><p class="study-info" role="status"></p>
 		<div class="study-results" tabindex="-1"></div>
-		<footer><span></span><div class="study-export"><span>导出全部</span>${button("md", "Markdown")}${button("json", "JSON")}</div></footer>`;
+		<footer><span></span>${button("data", "数据管理")}<div class="study-export"><span>导出全部</span>${button("md", "Markdown")}${button("json", "JSON")}</div></footer>`;
 	const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
 		dialog.querySelector<T>(selector)!;
 	const list = get(".study-results"),
@@ -172,6 +172,7 @@ export async function showStudy(request: string, body?: HTMLElement) {
 				) +
 				select("tag", "全部标签", optionList(library.flatMap(item => item.entry.tags || [])), picked.tag);
 		get("footer div").hidden = isIndex() || !library.length;
+		get('[data-sdo="data"]').hidden = isIndex();
 	}
 	function filterRows(): Row[] {
 		if (isIndex()) return index!.filter(tab as Category, term);
@@ -325,18 +326,19 @@ export async function showStudy(request: string, body?: HTMLElement) {
 			else {
 				const saved = readPosition(path);
 				if (saved && saved.percent < 100) {
-					post?.dispatchEvent(new CustomEvent("study:progress"));
-					restorePosition(
-						body,
-						[...body.querySelectorAll<HTMLElement>(":is(h1,h2,h3,h4,h5,h6)[id]")],
-						saved,
-					);
+					post?.dispatchEvent(new Event("study:resume"));
 				} else window.scrollTo({ top: 0, behavior: "instant" });
 			}
 		} else if (!anchor && destination) requestResume(destination);
 	}
 	async function command(key: string, button: HTMLButtonElement, row?: Row) {
 		if (key === "close") return close();
+		if (key === "data") {
+			entries ??= await catalog(signal);
+			const { showReaderData } = await import("./data-panel");
+			if (!signal.aborted) await showReaderData(entries, signal, () => load(false));
+			return;
+		}
 		if (key === "more") {
 			limit += 32;
 			return draw(false);

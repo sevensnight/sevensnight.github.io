@@ -165,6 +165,7 @@ dialog.study-note { width: 29rem; }
 }
 .study-panel footer > span { color: var(--study-mute); font-size: .8rem; }
 .study-panel footer button { min-height: 1.7rem; font-size: .8rem; }
+.study-panel footer [data-sdo=data] { background: var(--study-tint); margin-left: auto; }
 .study-note form { padding: 1.2rem 1.3rem .45rem; }
 .study-note header { justify-content: space-between; }
 .study-note blockquote {

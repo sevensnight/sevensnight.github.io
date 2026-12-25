@@ -7,3 +7,15 @@ export function readingKey(source) {
 	}
 	return (key >>> 0).toString(36);
 }
+
+export function parseCodeAnchor(hash) {
+	const parts = /^#?code-([a-z\d]{1,8})(?:-([1-9]\d{0,4}))?-L([1-9]\d{0,6})(?:-L([1-9]\d{0,6}))?$/.exec(
+		hash,
+	);
+	if (!parts) return;
+	const [, key, occurrence, first, last] = parts;
+	const start = Number(first);
+	const end = Number(last || first);
+	if (end < start) return;
+	return { key, index: Number(occurrence || 1) - 1, start, end };
+}

@@ -1,5 +1,6 @@
 import { showArticleDialog } from "./article-dialog.ts";
 import { copyText } from "./clipboard.ts";
+import { codeLines, materializeCodeLines } from "./code-lines.ts";
 import { articleLink, codeAnchor, publicArticle } from "../utils/reading-anchor.ts";
 
 const selected = new WeakMap();
@@ -7,14 +8,9 @@ let menu;
 let viewer;
 
 export function blockText(code, onlySelected = false) {
-	const selector = onlySelected
-		? ".ec-line.line-picked .code"
-		: ".ec-line .code:not(summary *)";
-	let rows = Array.from(code.querySelectorAll(selector));
-	if (!rows.length && !onlySelected)
-		rows = Array.from(code.querySelectorAll("span.line"));
+	const rows = codeLines(code, onlySelected);
 	if (!rows.length) return onlySelected ? "" : code.textContent || "";
-	return rows.map((row) => row.textContent || "").join("\n");
+	return rows.join("\n");
 }
 
 export function codeFileName(language, title = "") {
@@ -117,6 +113,7 @@ function updateSelection(frame, line, range) {
 }
 
 export function selectCodeLines(frame, start, end) {
+	materializeCodeLines(frame);
 	const lines = frame.querySelectorAll("pre .ec-line");
 	if (start < 1 || start > end || end > lines.length) return;
 	selected.set(frame, start - 1);
@@ -149,6 +146,7 @@ function paintSelection(frame, lines, min, max, clear) {
 }
 
 function openViewer(frame) {
+	materializeCodeLines(frame);
 	const dialog = document.createElement("dialog");
 	dialog.className = "article-dialog code-viewer";
 	dialog.setAttribute("aria-label", "全屏代码");

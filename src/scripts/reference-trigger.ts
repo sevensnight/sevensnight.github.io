@@ -79,8 +79,10 @@ document.addEventListener("click", event => {
 	}
 	const button = event.target.closest<HTMLButtonElement>("[data-compare]");
 	if (button) {
-		if (pane?.pinned()) dismiss();
-		else open(button, true);
+		if (pane?.pinned()) {
+			document.dispatchEvent(new Event("reference:close"));
+			dismiss();
+		} else open(button, true);
 	}
 });
 

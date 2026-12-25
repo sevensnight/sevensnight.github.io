@@ -18,10 +18,16 @@ const hasMath = content.includes('class="katex"');
 const isArticle = className.split(/\s+/).includes("markdown-content");
 const hasCode = content.includes('class="expressive-code') || content.includes('class="rehype-code-group');
 const hasTables = isArticle && content.includes('class="table-wrapper"');
+// Astro's dev server also collects CSS URL imports from unvisited branches.
+// Only read and emit the note styles when the Markdown actually needs them.
+const codeNoteStyles = content.includes('class="code-notes')
+	? (await import("../../styles/code-notes.css?inline")).default
+	: "";
 ---
 
 {hasMath && <link rel="stylesheet" href={katexStyles} data-katex />}
 {hasCode && <link rel="stylesheet" href={codeStyles} data-code-styles />}
+{codeNoteStyles && <style is:inline data-code-note-styles set:html={codeNoteStyles} />}
 {hasCode && !isArticle && !import.meta.env.DEV && <link rel="stylesheet" href={readerStyles} data-reader-styles />}
 <div
 	data-pagefind-body={Astro.props.indexable === false ? undefined : ""}

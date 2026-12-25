@@ -1,3 +1,23 @@
+// Both the writing surface and the device preview are sandboxed documents.
+// Offscreen measurements only need the initial palette.
+export function syncArticleTheme(doc, signal, live = true) {
+	const host = document.documentElement;
+	const root = doc.documentElement;
+	const match = () => {
+		const css = getComputedStyle(host);
+		const dark = css.colorScheme === "dark";
+		root.style.setProperty("--hue", css.getPropertyValue("--hue"));
+		root.classList.toggle("dark", dark);
+		root.dataset.theme = dark ? "github-dark" : "github-light";
+	};
+	match();
+	if (!live || signal.aborted) return;
+	const observer = new MutationObserver(match);
+	observer.observe(host, { attributes: true, attributeFilter: ["style", "data-theme"] });
+	matchMedia("(prefers-color-scheme: dark)").addEventListener("change", match, { signal });
+	signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+}
+
 export const icon = name => `<svg aria-hidden="true"><use href="/icons.svg#${name}"></use></svg>`;
 export const escapeHTML = value =>
 	String(value ?? "").replace(

@@ -1,13 +1,14 @@
 import "./code-collapse.js";
 import { showArticleDialog } from "./article-dialog";
 import { updateFormulaOverflow } from "./formula-layout";
-import { alignLinkedHeading, hashTarget } from "./section-link";
+import { alignLinkedHeading, hashTarget, isAligning, stabilizeReadingTarget } from "./section-link";
 import { mountStudy } from "./study/entry";
 import {
 	measurePosition,
 	readPosition,
 	restorePosition,
 	takeResumeRequest,
+	type ReadingPosition,
 } from "./reading-position";
 
 const root = document.documentElement;
@@ -49,7 +50,10 @@ function prepareSections(post: HTMLElement, navigating: boolean, signal: AbortSi
 			// A narrow formula's scroll hint needs to be part of its saved
 			// height even if the optional formula viewer is still loading.
 			updateFormulaOverflow(post.querySelectorAll(".katex-display"));
-			afterLayout(() => { post.dataset.blocksMeasured = ""; });
+			afterLayout(() => {
+				post.dataset.blocksMeasured = "";
+				post.dispatchEvent(new Event("article:measured", { bubbles: true }));
+			});
 		});
 	};
 	const finish = () => {
@@ -124,29 +128,36 @@ function mountReader(post: HTMLElement) {
 	let frame = 0;
 	let timer = 0;
 	let lastY = window.scrollY;
+	let lastWidth = window.innerWidth;
+	let resting: ReadingPosition | undefined;
+	// Preserve the same character across a sequence of width/size changes.
+	// Re-measuring the new first visible character each time drifts by a line.
+	let adjusted: { point: NonNullable<ReadingPosition["point"]>; y: number } | undefined;
+	let progressChanged = false;
+	let compareStart: ReadingPosition | undefined;
 	root.dataset.reader = "";
 	// When following a heading, dismiss the suggestion before the browser
 	// computes its scroll destination. Hiding it on the first scroll frame
 	// would move that heading underneath the navigation bar.
 	let cancelJump: (() => void) | undefined;
-	if (prior || post.hasAttribute("data-long-article")) {
-		document.addEventListener("click", (event) => {
-			if (!body || !(event.target instanceof Element) || event.defaultPrevented ||
-				event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-			const anchor = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-			const id = event.target.closest<HTMLElement>("#mobile-toc-panel [data-heading-id]")?.dataset.headingId;
-			const target = id ? document.getElementById(id) : anchor && hashTarget(anchor.hash);
-			if (!target || !body.contains(target)) return;
-			if (prior) {
-				prior = null;
-				prompt.hidden = true;
-			}
-			cancelJump?.();
-			if (post.hasAttribute("data-long-article") && !post.hasAttribute("data-blocks-measured")) {
-				cancelJump = alignLinkedHeading(body, signal, target);
-			}
-		}, { signal, capture: true });
-	}
+	document.addEventListener("click", (event) => {
+		if (!body || !(event.target instanceof Element) || event.defaultPrevented ||
+			event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+		const anchor = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+		const id = event.target.closest<HTMLElement>("#mobile-toc-panel [data-heading-id]")?.dataset.headingId;
+		const target = id ? document.getElementById(id) : anchor && hashTarget(anchor.hash);
+		if (!target || !body.contains(target)) return;
+		if (prior) {
+			prior = null;
+			prompt.hidden = true;
+		}
+		cancelJump?.();
+		cancelJump = alignLinkedHeading(body, signal, target);
+	}, { signal, capture: true });
+	window.addEventListener("hashchange", () => {
+		if (body && hashTarget()?.matches("h1,h2,h3,h4,h5,h6"))
+			cancelJump = alignLinkedHeading(body, signal);
+	}, { signal });
 	const measureBlocks = prepareSections(post, paused, signal, resuming || nativeRestore);
 	if (nativeRestore) {
 		const release = () => { delete root.dataset.restoreArticle; };
@@ -195,29 +206,38 @@ function mountReader(post: HTMLElement) {
 		}
 	}
 
-	try {
-		const saved = JSON.parse(localStorage.getItem(prefKey) ?? "{}");
-		for (const field of inputs) {
-			const value = saved?.[field.name];
-			if (field.type === "checkbox" && typeof value === "boolean")
-				field.checked = value;
-			if (
-				field.type === "range" &&
-				typeof value === "number" &&
-				Number.isFinite(value)
-			)
-				field.value = String(value);
+	function loadPreferences() {
+		try {
+			const saved = JSON.parse(localStorage.getItem(prefKey) ?? "{}");
+			for (const field of inputs) {
+				const value = saved?.[field.name];
+				if (field.type === "checkbox" && typeof value === "boolean")
+					field.checked = value;
+				if (field.type === "range" && typeof value === "number" && Number.isFinite(value))
+					field.value = String(value);
+			}
+		} catch {
+			/* defaults */
 		}
-	} catch {
-		/* defaults */
 	}
+	loadPreferences();
 	apply(false);
+	document.addEventListener("reader:preferences", () => keepPlace(() => {
+		loadPreferences();
+		apply();
+	}), { signal });
+
+	function currentPosition(content: HTMLElement) {
+		const saved = measurePosition(content, headings);
+		if (adjusted && Math.abs(window.scrollY - adjusted.y) < 1) saved.point = adjusted.point;
+		return saved;
+	}
 
 	function store() {
-		if (!remember || paused || !body?.isConnected || !seenScroll || prior) return;
-		if (readPosition(path)?.manual) return;
-		const saved = measurePosition(body, headings);
-		if (!saved.percent) return;
+		if (paused || !body?.isConnected || !seenScroll || prior) return;
+		const saved = currentPosition(body);
+		resting = saved.point ? saved : undefined;
+		if (progressChanged || !remember || !saved.percent || readPosition(path)?.manual) return;
 		try {
 			localStorage.setItem("reading:" + path, JSON.stringify({ ...saved, savedAt: Date.now() }));
 		} catch {
@@ -248,11 +268,20 @@ function mountReader(post: HTMLElement) {
 	function onScroll() {
 		if (!body || paused) return;
 		seenScroll = true;
+		if (adjusted && Math.abs(window.scrollY - adjusted.y) >= 1) adjusted = undefined;
+		resting = undefined;
 		if (!frame) frame = requestAnimationFrame(update);
-		if (remember) {
-			clearTimeout(timer);
-			timer = window.setTimeout(store, 350);
-		}
+		clearTimeout(timer);
+		timer = window.setTimeout(store, 350);
+	}
+
+	function resume(content: HTMLElement, saved: ReadingPosition) {
+		const adjust = () => {
+			const point = restorePosition(content, headings, saved);
+			adjusted = point ? { point, y: window.scrollY } : undefined;
+		};
+		adjust();
+		cancelJump = stabilizeReadingTarget(content, signal, adjust);
 	}
 
 	// Wait for the incoming article's geometry and Swup's scroll reset. A
@@ -273,7 +302,7 @@ function mountReader(post: HTMLElement) {
 			updateFormulaOverflow(content.querySelectorAll(".katex-display"));
 			const saved = prior;
 			prior = null;
-			restorePosition(content, headings, saved);
+			resume(content, saved);
 			update();
 		});
 		if (paused) document.addEventListener("swup:visit:end", jump, options);
@@ -296,9 +325,20 @@ function mountReader(post: HTMLElement) {
 			});
 			post.addEventListener("study:progress", () => {
 				prior = null;
+				// Applying preferences may reflow the article immediately after
+				// importing progress. Keep the imported value until reading resumes.
+				progressChanged = true;
 				seenScroll = false;
 				prompt.hidden = true;
 				clearTimeout(timer);
+			}, { signal });
+			post.addEventListener("study:resume", () => {
+				const saved = readPosition(path);
+				if (!body || !saved) return;
+				progressChanged = false;
+				prior = null;
+				prompt.hidden = true;
+				resume(body, saved);
 			}, { signal });
 		}
 		const tools = post.querySelector<HTMLTemplateElement>("template[data-table-tools]");
@@ -306,6 +346,12 @@ function mountReader(post: HTMLElement) {
 			const content = body;
 			void import("./table-tools").then(({ mountTables }) =>
 				mountTables(content, tools, signal),
+			);
+		}
+		if (body.querySelector("aside.code-notes")) {
+			const content = body;
+			void import("./code-notes.js").then(({ mountCodeNotes }) =>
+				mountCodeNotes(content, signal),
 			);
 		}
 		if (body.querySelector(".katex")) {
@@ -338,11 +384,11 @@ function mountReader(post: HTMLElement) {
 	function keepPlace(change: () => void) {
 		const position =
 			body && body.getBoundingClientRect().top < 88
-				? measurePosition(body, headings)
+				? currentPosition(body)
 				: null;
 		change();
 		measureBlocks?.();
-		if (body && position) restorePosition(body, headings, position);
+		if (body && position) resume(body, position);
 		update();
 	}
 
@@ -406,7 +452,7 @@ function mountReader(post: HTMLElement) {
 					prior = null;
 					prompt.hidden = true;
 					if (button.dataset.reader === "resume" && saved && body) {
-						restorePosition(body, headings, saved);
+						resume(body, saved);
 					} else if (remember) {
 						try {
 							localStorage.removeItem("reading:" + path);
@@ -437,7 +483,31 @@ function mountReader(post: HTMLElement) {
 		{ signal },
 	);
 	window.addEventListener("scroll", onScroll, { signal, passive: true });
-	window.addEventListener("resize", update, { signal });
+	window.addEventListener("resize", () => {
+		if (lastWidth !== window.innerWidth && body && resting && !paused && !isAligning(body)) {
+			resume(body, resting);
+		}
+		lastWidth = window.innerWidth;
+		update();
+	}, { signal });
+	// The comparison pane scrolls independently. Remember the original line
+	// until the reader deliberately navigates or scrolls the main article.
+	document.addEventListener("reference:pin", () => {
+		if (body && body.getBoundingClientRect().top < 88)
+			compareStart = currentPosition(body);
+	}, { signal });
+	document.addEventListener("reference:close", () => {
+		if (body && compareStart && !paused) resume(body, compareStart);
+		compareStart = undefined;
+	}, { signal });
+	for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+		window.addEventListener(event, e => {
+			if (e.target instanceof Element && e.target.closest(".reference-pane,[data-compare],dialog")) return;
+			if (e instanceof KeyboardEvent && e.key === "Escape") return;
+			progressChanged = false;
+			compareStart = undefined;
+		}, { signal, capture: true, passive: true });
+	}
 	window.addEventListener("pagehide", store, { signal });
 	document.addEventListener(
 		"visibilitychange",

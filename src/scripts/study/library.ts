@@ -80,6 +80,33 @@ export async function changePage(path: string, patch: Partial<Omit<PageState, "p
 	await complete(tx);
 }
 
+// Coordinate a single IndexedDB transaction with the small localStorage
+// changes. If storage is denied or the transaction fails, roll back both.
+export async function importLibrary(pages: PageState[], marks: Bookmark[], values: Map<string, string>) {
+	const previous = new Map<string, string | null>();
+	const tx = (await open()).transaction(["pages", "marks"], "readwrite");
+	const done = complete(tx);
+	try {
+		for (const page of pages) tx.objectStore("pages").put(page);
+		for (const mark of marks) tx.objectStore("marks").put(mark);
+		for (const [key, value] of values) {
+			previous.set(key, localStorage.getItem(key));
+			localStorage.setItem(key, value);
+		}
+		await done;
+	} catch (error) {
+		try { tx.abort(); } catch { /* already aborted */ }
+		await done.catch(() => {});
+		for (const [key, value] of previous) {
+			if (localStorage.getItem(key) !== values.get(key)) continue;
+			if (value === null) localStorage.removeItem(key);
+			else localStorage.setItem(key, value);
+		}
+		throw error;
+	}
+	if (marks.length) document.dispatchEvent(new CustomEvent("study:marks"));
+}
+
 export async function writeMark(mark: Bookmark, remove = false) {
 	const tx = (await open()).transaction("marks", "readwrite");
 	const store = tx.objectStore("marks");

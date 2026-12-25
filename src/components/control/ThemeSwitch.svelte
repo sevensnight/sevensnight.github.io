@@ -31,6 +31,7 @@ onMount(() => {
 			swupHooked = true;
 		}
 	};
+	window.addEventListener("profile:preferences", handleContentReplace);
 
 	if (window.swup?.hooks) {
 		setupSwupHook();
@@ -39,6 +40,7 @@ onMount(() => {
 	}
 
 	return () => {
+		window.removeEventListener("profile:preferences", handleContentReplace);
 		if (window.swup?.hooks && swupHooked) {
 			window.swup.hooks.off("content:replace", handleContentReplace);
 		}

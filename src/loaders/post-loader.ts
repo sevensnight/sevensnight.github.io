@@ -23,7 +23,7 @@ export function postGlob(options: GlobOptions): ReturnType<typeof glob> {
 				...context,
 				// Astro normally keys rendered HTML by source text alone. Bump this
 				// when Markdown plugins change the stored article markup.
-				generateDigest: (source) => context.generateDigest({ version: "article-prose-14", source }),
+				generateDigest: (source) => context.generateDigest({ version: "article-prose-17", source }),
 				parseData: async <TData extends Record<string, unknown>>(
 					props: ParseDataOptions<TData>,
 				): Promise<TData> => {

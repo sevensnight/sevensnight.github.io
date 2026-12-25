@@ -2,7 +2,7 @@ import { readingKey } from "../../utils/reading-key.mjs";
 import { codeTarget } from "../../utils/reading-anchor";
 import { selectCodeLines } from "../code-tools.js";
 import { updateFormulaOverflow } from "../formula-layout";
-import { hashTarget } from "../section-link";
+import { hashTarget, stabilizeReadingTarget } from "../section-link";
 
 const prose = "p,li,blockquote,td,th,h1,h2,h3,h4,h5,h6,figcaption";
 const ignore = "button,script,style,pre,.expressive-code,.katex,.anchor,.table-tools,[hidden]";
@@ -223,20 +223,7 @@ export function follow(body: HTMLElement, anchor: string, signal: AbortSignal) {
 		}
 	};
 	position();
-	// Correct layout shifts during the initial font swap, until the next gesture.
-	const guard = new AbortController();
-	const cancel = () => guard.abort();
-	signal.addEventListener("abort", cancel, { once: true });
-	for (const event of ["pointerdown", "keydown", "wheel", "touchstart", "popstate", "hashchange"])
-		window.addEventListener(event, cancel, { signal: guard.signal, passive: true, capture: true });
-	requestAnimationFrame(async () => {
-		await document.fonts.ready;
-		requestAnimationFrame(() => {
-			if (!guard.signal.aborted) position();
-			cancel();
-			signal.removeEventListener("abort", cancel);
-		});
-	});
+	stabilizeReadingTarget(body, signal, position);
 	return true;
 }
 export function goTo(body: HTMLElement, anchor: string) {

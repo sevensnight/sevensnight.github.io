@@ -1,4 +1,5 @@
 import { attachCodeTools, initCodeTools } from "./code-tools.js";
+import { materializeCodeLines, prepareCodeLines, revealCodeMatch, visibleCodeOffset } from "./code-lines.ts";
 
 const DEFAULT_CONFIG = Object.freeze({
 	enabled: true,
@@ -53,15 +54,37 @@ export class CodeBlockCollapser {
 		refresh();
 		document.addEventListener("swup:page:view", refresh);
 		document.addEventListener("astro:page-load", refresh);
+		document.addEventListener("selectionchange", () => {
+			const selection = document.getSelection();
+			const tail = selection?.anchorNode?.parentElement;
+			if (tail?.classList.contains("ec-tail")) revealCodeMatch(tail, selection);
+		});
+		document.addEventListener("scroll", event => {
+			const pre = event.target;
+			if (!(pre instanceof HTMLPreElement) || !pre.scrollTop) return;
+			const tail = pre.querySelector(".ec-tail");
+			if (tail && pre.closest(".collapsed")) revealCodeMatch(tail, visibleCodeOffset(tail));
+		}, { capture: true, passive: true });
+		window.addEventListener("beforeprint", () => {
+			for (const block of document.querySelectorAll(".expressive-code:has(.ec-tail)"))
+				materializeCodeLines(block);
+		});
 	}
 
 	setupCodeBlocks(root = document) {
 		requestAnimationFrame(() => {
+			// A browser text fragment can scroll the pre during first paint.
+			// Capture its source offset before the toolbar changes line heights.
+			const landing = window.scrollY > 0 && !location.hash &&
+				[...root.querySelectorAll("[data-collapse-preview] .ec-tail")]
+					.find(tail => tail.closest("pre")?.scrollTop);
+			const offset = landing && visibleCodeOffset(landing);
 			for (const codeBlock of root.querySelectorAll(".expressive-code")) {
 				if (this.processedBlocks.has(codeBlock) || codeBlock.closest(".code-viewer")) continue;
 				this.processedBlocks.add(codeBlock);
 				this.enhanceCodeBlock(codeBlock);
 			}
+			if (landing) revealCodeMatch(landing, offset);
 		});
 	}
 
@@ -78,11 +101,13 @@ export class CodeBlockCollapser {
 			!pre ||
 			!shouldAutoCollapse(lineCount, this.config)
 		) {
+			materializeCodeLines(codeBlock);
 			attachCodeTools(frame, pre, lineCount, this.config.previewLines);
 			return;
 		}
 
 		const collapsed = this.config.defaultCollapsed;
+		if (!collapsed) materializeCodeLines(codeBlock);
 		codeBlock.classList.add(
 			"collapsible",
 			"auto-collapsible",
@@ -98,6 +123,17 @@ export class CodeBlockCollapser {
 		frame.append(button);
 		attachCodeTools(frame, pre, lineCount, this.config.previewLines);
 		this.updateButton(button, collapsed);
+		const tail = pre.querySelector(".ec-tail");
+		if (tail && collapsed) {
+			// Keep a browser-searchable text node. Replacing a hidden=until-found
+			// match during beforematch would detach the browser's active range.
+			tail.setAttribute("aria-hidden", "true");
+			const prepare = () => prepareCodeLines(pre);
+			for (const control of frame.querySelectorAll(".collapse-toggle-btn,.code-extra")) {
+				control.addEventListener("pointerenter", prepare, { once: true });
+				control.addEventListener("focus", prepare, { once: true });
+			}
+		}
 		button.addEventListener("click", () => this.toggleCollapse(codeBlock, button));
 	}
 
@@ -124,6 +160,7 @@ export class CodeBlockCollapser {
 
 	toggleCollapse(codeBlock, button) {
 		const collapsed = !codeBlock.classList.contains("collapsed");
+		if (!collapsed) materializeCodeLines(codeBlock);
 		codeBlock.classList.toggle("collapsed", collapsed);
 		codeBlock.classList.toggle("expanded", !collapsed);
 		this.updateButton(button, collapsed);

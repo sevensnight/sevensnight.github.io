@@ -1,0 +1,228 @@
+/* Keep the note text readable with JavaScript disabled and in print. */
+:is(.code-notes, .code-note-pop, .expressive-code:has(.code-note-marker)) {
+	--note-ink: var(--btn-content, light-dark(oklch(.49 .13 var(--hue)), oklch(.8 .1 var(--hue))));
+	--note-tint: var(--btn-regular-bg, color-mix(in oklab, var(--primary) 16%, var(--codeblock-bg)));
+	--note-rule: color-mix(in oklab, var(--note-ink) 17%, transparent);
+}
+.custom-md .code-notes {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	margin-block: .45rem 1.45rem;
+	font-size: .95em;
+	font-family: var(--font-sans);
+}
+.code-notes .code-note-row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: max-content minmax(0, 1fr);
+	grid-template-columns: subgrid;
+	align-items: baseline;
+	column-gap: 1rem;
+	padding: .6rem .9rem;
+	line-height: 1.75;
+	break-inside: avoid;
+}
+.code-notes .code-note-row + .code-note-row { border-top: 1px solid var(--note-rule); }
+.code-notes .code-note-row.is-linked { cursor: pointer; }
+.code-note-text { min-width: 0; overflow-wrap: anywhere; }
+.code-note-text > :first-child { margin-block-start: 0; }
+.code-note-text > :last-child { margin-block-end: 0; }
+.code-notes .code-note-text > p {
+	margin-block: 0;
+	line-height: inherit;
+	text-indent: 0;
+}
+.code-notes .code-note-text > p + p { margin-top: .45em; }
+.code-notes .code-note-ref {
+	display: inline-flex;
+	align-items: center;
+	gap: .6rem;
+	padding: 0;
+	background: none;
+	border: 0;
+	border-radius: .5rem;
+	color: var(--note-ink);
+	font: inherit;
+	font-size: .91em;
+	white-space: nowrap;
+	cursor: inherit;
+}
+.code-note-number,
+.expressive-code .frame .ec-line > button.code-note-marker::before {
+	display: inline-grid;
+	place-items: center;
+	box-sizing: border-box;
+	min-width: 1.32rem;
+	height: 1.32rem;
+	padding-inline: .23rem;
+	border-radius: 999px;
+	background: var(--note-tint);
+	color: var(--note-ink);
+	font: 600 .85rem/1 var(--font-sans);
+}
+.code-notes .is-active .code-note-number,
+.expressive-code .frame .code-note-active > button.code-note-marker::before {
+	background: var(--note-ink);
+	color: var(--card-bg, Canvas);
+}
+.code-notes-warning {
+	border-inline-start: 3px solid var(--primary);
+	padding-inline-start: .9rem;
+}
+.code-notes-warning .code-note-warning { color: var(--btn-content, inherit); }
+
+/* A separate grid item keeps the number clear of wrapped code and out of
+   .code, which is the source for copy, download, search and line links. */
+@media screen {
+	.expressive-code:is(:has(+ .code-notes), :has(.code-note-marker)) .frame pre .ec-line .code {
+		padding-inline-end: 3.25rem;
+		min-width: 0;
+	}
+	.expressive-code .frame .ec-line > button.code-note-marker {
+		all: unset;
+		grid-area: code;
+		justify-self: end;
+		align-self: start;
+		display: grid;
+		place-items: center;
+		position: sticky;
+		inset-inline-end: .5rem;
+		margin-inline-end: .5rem;
+		min-width: 2rem;
+		height: var(--ec-codeLineHt, 1.5rem);
+		border-radius: .6rem;
+		cursor: pointer;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.expressive-code .code-no-lines .ec-line > button.code-note-marker { grid-column: 1; }
+	.expressive-code.collapsed .frame .ec-line > button.code-note-marker.outside-preview { display: none; }
+	.expressive-code .frame .ec-line > button.code-note-marker::before { content: attr(data-number); }
+	.expressive-code .frame .ec-line.code-note-active {
+		background-color: color-mix(in oklab, var(--primary) 15%, transparent);
+		box-shadow: inset 3px 0 var(--primary);
+	}
+	.expressive-code .frame .ec-line > button.code-note-marker:focus-visible,
+	.code-notes button:focus-visible, .code-note-pop button:focus-visible {
+		outline: 2px solid var(--note-ink);
+		outline-offset: 1px;
+	}
+	/* Reserve the first row for the existing toolbar, even before hydration. */
+	#post-container .expressive-code:has(+ .code-notes) .frame > pre {
+		padding-block-start: calc(var(--code-tools-height, 3.2rem) - .1rem);
+	}
+	:root .custom-md .expressive-code:has(+ .code-notes) .frame[data-language]:not(.has-title):not(.is-terminal)::after {
+		inset: .75rem auto auto 1rem;
+		opacity: 1;
+		max-width: calc(100% - 10rem);
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	:root .custom-md .expressive-code:has(+ .code-notes) .frame:has(.line-picked)::after { opacity: 0; }
+	.custom-md .expressive-code:has(+ .code-notes) .frame .code-tools button:not([hidden]) {
+		opacity: 1;
+		pointer-events: auto;
+	}
+	.code-viewer .frame:has(.code-note-marker) > pre { padding-block-start: 1rem; }
+	.code-viewer .frame:has(.code-note-marker) > header button {
+		border: 0;
+		background: transparent;
+		color: var(--note-ink);
+	}
+	.code-viewer .frame:has(.code-note-marker) > header button:is(:hover, [aria-pressed="true"]) {
+		background: var(--note-tint);
+	}
+}
+@media screen and (pointer: coarse) {
+	.expressive-code .frame .ec-line > button.code-note-marker { min-height: 24px; min-width: 34px; }
+}
+@media (hover: hover) {
+	.code-notes .is-linked:hover .code-note-ref { text-decoration: underline; text-underline-offset: .24em; }
+	.expressive-code .frame .ec-line > button.code-note-marker:hover::before {
+		box-shadow: 0 0 0 2px var(--note-rule);
+	}
+	.code-note-pop .code-note-control:enabled:hover { background: var(--note-tint); }
+}
+
+.code-note-pop {
+	position: fixed;
+	z-index: 1100;
+	inset: auto;
+	margin: 0;
+	width: min(21rem, calc(100vw - 1.5rem));
+	max-height: min(24rem, 45dvh);
+	box-sizing: border-box;
+	border: 1px solid var(--note-rule);
+	border-radius: 1.05rem;
+	background: var(--card-bg, Canvas);
+	color: var(--content-main, CanvasText);
+	box-shadow: 0 8px 32px color-mix(in oklab, var(--deep-text, #142134) 16%, transparent);
+	font: 400 1rem/1.75 var(--font-sans);
+	padding: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+.code-note-head {
+	display: flex;
+	position: sticky;
+	top: 0;
+	align-items: center;
+	gap: .25rem;
+	background: inherit;
+	color: var(--note-ink);
+	padding: .6rem .7rem .4rem 1.1rem;
+	z-index: 1;
+}
+.code-note-label { margin-inline: .35rem auto; font-size: .92rem; }
+.code-note-pop button.code-note-control {
+	display: inline-grid;
+	place-items: center;
+	background: none;
+	border: none;
+	border-radius: .6rem;
+	color: inherit;
+	cursor: pointer;
+	width: 2rem;
+	height: 2rem;
+	min-width: 0;
+	padding: 0;
+}
+.code-note-pop button:disabled { opacity: .35; cursor: default; }
+.code-note-control svg { width: 1.15rem; height: 1.15rem; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.code-note-pop .code-note-text { padding: .1rem 1.1rem 1rem; }
+.code-note-pop :where(a, strong, code) { color: var(--note-ink); }
+.code-note-pop a { text-decoration: underline; text-underline-offset: .22em; }
+.code-note-pop code {
+	font: 500 .915em/1.32 var(--font-jetbrains-mono), monospace;
+	padding: .065em .26em;
+	border-radius: .29em;
+	background: var(--note-tint);
+	white-space: normal;
+	box-decoration-break: clone;
+}
+.code-note-pop code.prose-cjk { font-family: var(--font-sans); }
+.code-note-pop var.prose-variable { font: italic 1.06em/1 Cambria, Georgia, "Times New Roman", serif; }
+.code-note-pop .katex-display { overflow-x: auto; }
+@media (max-width: 680px) {
+	.code-notes .code-note-row { column-gap: .7rem; padding: .65rem .25rem; }
+	.code-notes .code-note-ref { gap: .35rem; }
+	.code-note-pop {
+		inset: auto 0 0;
+		width: 100%;
+		border-radius: 1.25rem 1.25rem 0 0;
+		padding-bottom: env(safe-area-inset-bottom);
+		box-shadow: 0 -6px 30px #08142e20;
+	}
+	.code-note-pop button.code-note-control { width: 2.65rem; height: 2.65rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.code-note-pop:not(.is-switching) { animation: note-in .12s ease-out; }
+	@keyframes note-in {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+}
+@media print {
+	.code-note-marker, .code-note-pop { display: none !important; }
+}

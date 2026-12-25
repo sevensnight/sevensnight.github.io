@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import rehypeExpressiveCode, { createRenderer } from "rehype-expressive-code";
 import sanitize from "sanitize-html";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 import { expressiveCodeConfig } from "../../src/config/expressiveCodeConfig.ts";
 import { markdownConfig } from "../../src/config/markdownConfig.ts";
 import { permalinkConfig } from "../../src/config/permalinkConfig.ts";
@@ -11,25 +11,83 @@ import { siteConfig } from "../../src/config/siteConfig.ts";
 import { codeOptions, markdownOptions } from "../../src/plugins/markdown-pipeline.mjs";
 import { ensure } from "./files.mjs";
 
+// Read the Markdown syntax tree before prose cleanup so a plain number in
+// math delimiters remains detectable. Skip code samples and authored widgets.
+function inspectProse() {
+	return (tree, file) => {
+		const issues = file.data.astro?.frontmatter?.layoutIssues;
+		if (!Array.isArray(issues)) return;
+		const flag = (node, kind) => {
+			if (node.position) issues.push({ kind, offset: node.position.start.offset });
+		};
+		visit(tree, node => {
+			if (node.type === "containerDirective" && ["code-notes", "parameters"].includes(node.name)) return SKIP;
+			if (node.type === "list" && !node.ordered && node.children.length >= 5 &&
+				node.children.every(item => item.checked == null) &&
+				node.children.filter(item => item.children.length === 1).length >= 4)
+				flag(node, "bullets");
+			if (node.type === "math" && simpleText(node.value)) flag(node, "notation");
+			if (node.type !== "paragraph") return;
+			const codes = [], maths = [];
+			let words = "";
+			visit(node, part => {
+				if (part.type === "inlineCode") codes.push(part);
+				if (part.type === "inlineMath") maths.push(part);
+				if (part.type === "text") words += part.value;
+			});
+			const plain = maths.filter(part => simpleText(part.value));
+			if (plain.length && (plain.length > 1 || !maths.some(part => !simpleText(part.value))))
+				flag(plain[0], "notation");
+			if (maths.length && codes.length && (plain.length || maths.length + codes.length >= 4))
+				flag(node, "mixed");
+			if (codes.length >= 3 && /参数|选项|字段|默认值|属性说明/.test(words) && words.length >= 18)
+				flag(node, "parameters");
+			else if (codes.length >= 5 && words.length < codes.length * 18)
+				flag(node, "dense");
+		});
+	};
+}
+
+function simpleText(value) {
+	const text = value.trim();
+	return /^(?:[a-zA-Z]|\d+(?:\.\d+)?|[\p{Script=Han}]{1,32}|\\(?:text|mathrm)\{[\p{L}\p{N} ]{1,48}\})$/u.test(text);
+}
+
 // Capture positions before KaTeX, image grids and code renderers replace nodes.
 // Attribute values are UTF-16 offsets, like textarea.selectionStart.
 function positions() {
 	return (tree, file) => {
 		file.data.starts = [];
+		file.data.equations = [];
+		if (file.data.astro?.frontmatter?.layoutIssues) {
+			// Raw HTML skips the element visitor. Mark only its opening block,
+			// before the same sanitizer that strips scripts and unsafe styles.
+			visit(tree, "raw", node => {
+				const start = node.position?.start?.offset;
+				if (start == null) return;
+				node.value = node.value.replace(/^(\s*<(?:p|div|h[1-6]|li|img|table|blockquote))(?=[\s>])/i,
+					(_match, tag) => tag + ' data-source-offset="' + start + '"');
+			});
+		}
 		visit(tree, "element", node => {
 			const start = node.position?.start?.offset;
 			if (start == null) return;
-			if (node.tagName === "pre") file.data.starts.push(start);
-			if (/^(?:h[1-6]|p|li|blockquote|tr|img|pre|hr)$/.test(node.tagName))
+			if (node.tagName === "pre") {
+				if (node.children[0]?.properties?.className?.includes("math-display")) file.data.equations.push(start);
+				else file.data.starts.push(start);
+			}
+			if (/^(?:h[1-6]|p|ul|ol|li|blockquote|table|tr|img|pre|hr)$/.test(node.tagName))
 				node.properties.dataSourceOffset = start;
 		});
 	};
 }
 function staticMarkup() {
 	return (tree, file) => {
-		let block = 0;
+		let block = 0, equation = 0;
 		visit(tree, "element", node => {
 			const props = node.properties;
+			if (props.className?.includes("katex-display"))
+				props.dataSourceOffset = file.data.equations[equation++];
 			if (props.className?.includes("expressive-code"))
 				props.dataSourceOffset = file.data.starts[block++];
 			if (node.tagName === "img") {
@@ -85,6 +143,7 @@ function clean(html) {
 			"*": ["class", "data-source-offset", "style", "aria-hidden", "title"],
 			img: ["data-image", "alt"],
 			code: ["data-language"],
+			div: ["data-note-start", "data-note-end"],
 			math: ["display"],
 			annotation: ["encoding"],
 			svg: ["viewbox", "width", "height", "preserveaspectratio"],
@@ -114,12 +173,13 @@ async function processor(root) {
 		if (Array.isArray(plugin) && plugin[1]?.permalink)
 			plugin[1].postsDir = join(root, "src/content/posts");
 	}
+	options.remarkPlugins.unshift(inspectProse);
 	options.rehypePlugins.unshift(positions);
 	options.rehypePlugins.push(
 		[
 			rehypeExpressiveCode,
 			{
-				...codeOptions(expressiveCodeConfig),
+				...codeOptions(expressiveCodeConfig, { deferLines: false }),
 				customCreateRenderer: async options => {
 					renderer ??= createRenderer(options);
 					const result = await renderer;
@@ -132,15 +192,15 @@ async function processor(root) {
 	return createMarkdownProcessor({ ...options, syntaxHighlight: false });
 }
 
-export async function renderArticle(root, body) {
+export async function renderArticle(root, body, checkLayout = false) {
 	ensure(typeof body === "string" && Buffer.byteLength(body) < 4_000_000, "正文过大");
 	if (!processors.has(root)) processors.set(root, processor(root));
 	const md = await processors.get(root);
-	const { code } = await md.render(body, {
+	const { code, metadata } = await md.render(body, {
 		fileURL: pathToFileURL(join(root, "src/content/posts/editor-preview.md")),
-		frontmatter: {},
+		frontmatter: checkLayout ? { layoutIssues: [] } : {},
 	});
 	const html = clean(code);
 	const ec = html.includes("expressive-code") && (await renderer);
-	return { html, styles: ec ? ec.baseStyles + ec.themeStyles : "" };
+	return { html, styles: ec ? ec.baseStyles + ec.themeStyles : "", issues: metadata.frontmatter.layoutIssues };
 }

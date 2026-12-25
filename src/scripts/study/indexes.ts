@@ -1,4 +1,5 @@
 import { codeAnchor } from "../../utils/reading-anchor";
+import { codeLines } from "../code-lines";
 import { headingText, assetAnchors } from "./locations";
 import type { MarkType } from "./library";
 
@@ -117,13 +118,7 @@ function createIndexes(body: HTMLElement) {
 			}
 			if (type !== "code") continue;
 			const block = entry.element;
-			if (!lines.has(block))
-				lines.set(
-					block,
-					[...block.querySelectorAll("pre .ec-line")].map(
-						row => row.querySelector(".code")?.textContent || "",
-					),
-				);
+			if (!lines.has(block)) lines.set(block, codeLines(block));
 			const lang = blocks.get(block)!;
 			for (const [i, line] of lines.get(block)!.entries()) {
 				const at = line.toLowerCase().indexOf(term);

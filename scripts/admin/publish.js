@@ -152,6 +152,24 @@ export function showPublish({ main, api, signal, toast, refresh }) {
 		);
 		const button = box.querySelector("#confirm-publish");
 		button.disabled = true;
+		const paths = (push ? details.files : details.rows.map(row => row.path)).filter(path => /^src\/content\/posts\/.+\.md$/i.test(path));
+		if (paths.length) {
+			const check = box.querySelector("#confirm-files");
+			check.disabled = true;
+			const status = document.createElement("p");
+			status.setAttribute("role", "status");
+			status.className = "explain";
+			check.closest("label").before(status);
+			const controller = new AbortController();
+			box.addEventListener("close", () => controller.abort(), { once: true });
+			try {
+				const { reviewPublication } = await import("./typography.js");
+				status.innerHTML = await reviewPublication({ api, details, paths, signal: controller.signal, status });
+				if (status.textContent.includes("复核") || status.textContent.includes("无法")) status.classList.add("warn");
+			} catch { status.textContent = "未能完成排版检查，请手动预览。"; }
+			if (!box.open || signal.aborted) return;
+			check.disabled = false;
+		}
 		box.querySelector("#confirm-files").onchange = event => (button.disabled = !event.target.checked);
 		handle(box, "#confirm-publish", async () => {
 			if (!box.querySelector("#confirm-files").checked) return;

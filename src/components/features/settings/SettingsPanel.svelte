@@ -295,14 +295,23 @@ onMount(() => {
 
 onMount(() => {
 	const stopCarousel = watchCarouselMode((mode) => { carouselMode = mode; });
-	wallpaperMode = getStoredWallpaperMode();
-	overlayOpacity = getStoredOverlayOpacity();
-	overlayBlur = getStoredOverlayBlur();
-	overlayCardOpacity = getStoredOverlayCardOpacity();
-	wavesEnabled = getStoredWavesEnabled();
-	bannerTitleEnabled = getStoredBannerTitleEnabled();
-	sakuraEnabled = getStoredSakuraEnabled();
-	ultrawidePostLayout = getStoredUltrawidePostLayout();
+	const readPreferences = () => {
+		hue = getHue();
+		wallpaperMode = getStoredWallpaperMode();
+		overlayOpacity = getStoredOverlayOpacity();
+		overlayBlur = getStoredOverlayBlur();
+		overlayCardOpacity = getStoredOverlayCardOpacity();
+		wavesEnabled = getStoredWavesEnabled();
+		bannerTitleEnabled = getStoredBannerTitleEnabled();
+		sakuraEnabled = getStoredSakuraEnabled();
+		ultrawidePostLayout = getStoredUltrawidePostLayout();
+	};
+	const imported = () => {
+		readPreferences();
+		requestAnimationFrame(refreshAllRangeProgress);
+	};
+	readPreferences();
+	window.addEventListener("profile:preferences", imported);
 
 	const savedLayout = siteConfig.postListLayout?.enable
 		? readTabValue("postListLayout") ||
@@ -330,6 +339,7 @@ onMount(() => {
 
 	return () => {
 		stopCarousel();
+		window.removeEventListener("profile:preferences", imported);
 		window.removeEventListener("resize", checkMobile);
 		if (panel && handleRangeInput) {
 			panel.removeEventListener("input", handleRangeInput);

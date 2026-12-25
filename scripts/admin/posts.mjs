@@ -46,6 +46,11 @@ function source(root, id) {
 	return parsePost(readFileSync(path, "utf8"));
 }
 
+export function publicPostBody(raw) {
+	const post = parsePost(raw);
+	return post && !post.data.draft ? post.body : null;
+}
+
 export function listPosts(root, issues = []) {
 	const result = [];
 	function visit(parts) {

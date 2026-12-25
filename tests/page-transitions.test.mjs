@@ -207,9 +207,18 @@ function mockHeadingJump(t) {
 	const { frames } = mockBrowser(t);
 	const fonts = Promise.withResolvers();
 	globalThis.document = Object.assign(new EventTarget(), {
-		fonts: { ready: fonts.promise },
+		fonts: Object.assign(new EventTarget(), { ready: fonts.promise }),
+		documentElement: { classList: { contains: () => false } },
 	});
-	globalThis.window = Object.assign(new EventTarget(), { scrollY: 0 });
+	globalThis.window = Object.assign(new EventTarget(), { scrollY: 0, setTimeout: () => 1 });
+	globalThis.getComputedStyle = () => ({ scrollMarginTop: "86px" });
+	let change;
+	globalThis.ResizeObserver = class {
+		constructor(callback) { change = callback; }
+		observe() {}
+		disconnect() { change = undefined; }
+	};
+	t.after(() => { delete globalThis.getComputedStyle; delete globalThis.ResizeObserver; });
 	const corrections = [];
 	const target = {
 		isConnected: true,
@@ -218,9 +227,14 @@ function mockHeadingJump(t) {
 		scrollIntoView: (options) => corrections.push(options),
 	};
 	const reader = new AbortController();
+	const body = Object.assign(new EventTarget(), {
+		isConnected: true,
+		closest: () => null,
+		contains: el => el === target,
+	});
 	const start = () =>
 		alignLinkedHeading(
-			{ contains: (el) => el === target },
+			body,
 			reader.signal,
 			target,
 		);
@@ -230,20 +244,28 @@ function mockHeadingJump(t) {
 		frames.delete(id);
 		return run();
 	};
-	return { start, tick, reader, frames, fonts, corrections };
+	return { start, tick, reader, frames, fonts, corrections, resize: () => change?.() };
 }
 
 test("a heading shifted by a delayed font is corrected once after smooth scrolling", async (t) => {
-	const { start, tick, frames, fonts, corrections } = mockHeadingJump(t);
+	const { start, tick, frames, fonts, corrections, resize } = mockHeadingJump(t);
 	start();
-	const pending = tick(0);
-	assert.equal(frames.size, 0);
+	tick(0);
 	fonts.resolve();
-	await pending;
-	for (const y of [100, 400, 400, 500, 500]) tick(y);
+	await fonts.promise;
+	for (const y of [100, 400, 400, 500, 500, 500]) tick(y);
 	assert.equal(corrections.length, 0);
 	tick(500);
 	assert.deepEqual(corrections, [{ block: "start", behavior: "instant" }]);
+	assert.equal(frames.size, 0);
+	// Images or equations settling later cause at most one recheck per frame.
+	resize();
+	resize();
+	assert.equal(frames.size, 1);
+	tick(500);
+	assert.equal(corrections.length, 2);
+	window.dispatchEvent(new Event("wheel"));
+	resize();
 	assert.equal(frames.size, 0);
 });
 

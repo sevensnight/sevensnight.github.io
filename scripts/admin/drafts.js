@@ -62,12 +62,13 @@ const fields = {
 	comment: "评论",
 };
 
-function asText(snap) {
+export function asText(snap, compact = false) {
 	return (
 		Object.entries(fields)
+			.filter(([key]) => !compact || (snap.data[key] != null && snap.data[key] !== ""))
 			.map(([key, label]) => [label, snap.data[key] ?? ""].join("  "))
 			.join("\n") +
-		"\n附件  " +
+		(compact && !snap.files.length ? "" : "\n附件  ") +
 		snap.files.map(item => item.name).join(", ") +
 		"\n\n" +
 		snap.body
@@ -91,13 +92,70 @@ export function draftCount() {
 	return readonly(store => result(store.count()));
 }
 
+export function localDrafts() {
+	return readonly(store => result(store.getAll()));
+}
+
+export async function recoverDraft(snapshot) {
+	// Import into a fresh local slot, never overwrite an unsaved tab or write
+	// the article to the project. Preserve its revision for divergence checks.
+	const draft = { ...snapshot, key: crypto.randomUUID(), stamp: crypto.randomUUID(), manual: true, time: Date.now() };
+	await mutate(async (store, history) => {
+		await record(history, draft.postId || draft.key, draft, "备份恢复");
+		store.add(draft);
+	});
+	return draft;
+}
+
+export const backupSetting = () => "sn:auto-backup:" + document.documentElement.dataset.workspace;
+export function autoBackup() {
+	try { return localStorage.getItem(backupSetting()) !== "off"; }
+	catch { return true; }
+}
+
+const savedFiles = new WeakMap();
+const encodeFile = file => new Promise((resolve, reject) => {
+	const reader = new FileReader();
+	reader.onerror = () => reject(new Error("无法读取暂存图片"));
+	reader.onload = () => resolve(reader.result.split(",")[1]);
+	reader.readAsDataURL(file);
+});
+export async function backupDraft(api, draft, checkpoint = true, force = false) {
+	const files = [];
+	for (const { name, file } of draft.files) {
+		const cache = savedFiles.get(file);
+		const ref = !force && cache?.key === draft.key ? { hash: cache.hash } : { data: await encodeFile(file) };
+		files.push({ name, type: file.type, ...ref });
+	}
+	const { key, body, time, postId, base, data } = draft;
+	try {
+		const result = await api("backupSave", { checkpoint, entry: { key, body, time, postId, base, data, files } });
+		draft.files.forEach(({ file }, i) => savedFiles.set(file, { key, hash: result.assets[i] }));
+	} catch (error) {
+		if (!force && files.some(file => file.hash)) return backupDraft(api, draft, checkpoint, true);
+		throw error;
+	}
+}
+
+export async function backupExisting(api, all = false) {
+	const { drafts } = await api("backupList");
+	const latest = new Map(drafts.map(item => [item.key, item.versions[0].time]));
+	let count = 0;
+	for (const entry of await localDrafts()) {
+		if (!all && latest.get(entry.key) >= entry.time) continue;
+		await backupDraft(api, entry);
+		count++;
+	}
+	return count;
+}
+
 export async function showDrafts(main, header, resume, run) {
-	const items = await readonly(store => result(store.getAll()));
+	const items = await localDrafts();
 	items.sort((a, b) => b.time - a.time);
 	main.dataset.kind = "drafts";
 	main.innerHTML =
 		header("私稿箱", items.length, btn("private-new", "新建私稿", "add", "primary")) +
-		`<p class="explain">只保存在当前浏览器。清除站点数据会删除私稿和版本记录，重要内容请另行备份。</p>
+		`<p class="explain">私稿保存在当前浏览器。${autoBackup() ? "已启用本机磁盘备份，" : "自动备份已关闭，"}可在「数据管理」中查看版本与恢复图片。</p>
 		<div class="studio-list">${items
 			.map(
 				(item, i) =>
@@ -120,7 +178,7 @@ export async function showDrafts(main, header, resume, run) {
 		trigger.onclick = () =>
 			run(async () => {
 				const item = items[trigger.dataset.forget];
-				if (!confirm("移除这份本机私稿和其中未保存的图片？项目文件不会改变。")) return;
+				if (!confirm("移除浏览器中的私稿和暂存图片？项目文件及已有磁盘备份会保留。")) return;
 				await mutate(async (drafts, history) => {
 					checkVersion(await result(drafts.get(item.key)), item.stamp);
 					drafts.delete(item.key);
@@ -132,7 +190,7 @@ export async function showDrafts(main, header, resume, run) {
 	}
 }
 
-export function trackDraft({ form, post, recovery, signal, capture, restore, toast, privateMode }) {
+export function trackDraft({ form, post, recovery, signal, capture, restore, toast, privateMode, api }) {
 	let key = recovery?.key || crypto.randomUUID();
 	const original = capture();
 	const base = recovery?.base ?? post?.version;
@@ -169,7 +227,7 @@ export function trackDraft({ form, post, recovery, signal, capture, restore, toa
 		queue = next.catch(logFailure);
 		return next;
 	}
-	// Store File objects directly. Text edits never encode images to base64.
+	// IndexedDB is the primary save. Disk write failures must never undo it.
 	function flush(manual = false, fork = false) {
 		clearTimeout(timer);
 		if (finished || (!modified && !manual)) return queue;
@@ -193,10 +251,19 @@ export function trackDraft({ form, post, recovery, signal, capture, restore, toa
 			if (checkpoint) revisionTime = snapshot.time;
 			stamp = next.stamp;
 			last = next;
+			let diskFailed = false;
+			if (autoBackup()) {
+				try { await backupDraft(api, next, checkpoint); }
+				catch (error) {
+					diskFailed = true;
+					toast("已在浏览器暂存，磁盘备份失败。" + error.message, true);
+				}
+			}
 			if (serial === seq) {
 				modified = false;
-				message("已暂存 " + when(next.time).slice(-5));
+				message(diskFailed ? "仅浏览器暂存" : "已暂存 " + when(next.time).slice(-5));
 			}
+			return !diskFailed;
 		});
 	}
 	function schedule() {
@@ -302,7 +369,7 @@ export function trackDraft({ form, post, recovery, signal, capture, restore, toa
 	form.querySelector("#draft-history").onclick = () => compare().catch(logFailure);
 	form.querySelector("#keep-draft").onclick = () => {
 		void flush(true)
-			.then(() => toast("已存入本机私稿箱"))
+			.then(ok => { if (ok) toast("已存入本机私稿箱"); })
 			.catch(() => {});
 	};
 	if (recovery) {

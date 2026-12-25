@@ -24,6 +24,7 @@ import { rehypePlantuml } from "./rehype-plantuml.mjs";
 import { rehypeProse } from "./rehype-prose.mjs";
 import { rehypeWrapTable } from "./rehype-wrap-table.mjs";
 import { remarkAutoImageGrid } from "./remark-auto-image-grid.mjs";
+import { remarkCodeNotes } from "./remark-code-notes.mjs";
 import { remarkContent } from "./remark-content.mjs";
 import { parseDirectiveNode } from "./remark-directive-rehype.js";
 import { remarkEscapeNumericColons } from "./remark-escape-numeric-colons.mjs";
@@ -33,7 +34,7 @@ import { remarkMermaid } from "./remark-mermaid.js";
 import { remarkPlantuml } from "./remark-plantuml.mjs";
 import { remarkWikiLink } from "./remark-wiki-link.mjs";
 
-export function codeOptions(expressiveCodeConfig) {
+export function codeOptions(expressiveCodeConfig, { deferLines = true } = {}) {
 	return {
 		themes: [expressiveCodeConfig.lightTheme, expressiveCodeConfig.darkTheme],
 		plugins: [
@@ -49,7 +50,7 @@ export function codeOptions(expressiveCodeConfig) {
 					]
 				: []),
 			pluginCustomCopyButton(),
-			pluginCollapsePreview(expressiveCodeConfig.collapsible),
+			pluginCollapsePreview(expressiveCodeConfig.collapsible, deferLines),
 		],
 		defaultProps: {
 			wrap: expressiveCodeConfig.defaultWrap,
@@ -119,6 +120,7 @@ export function markdownOptions({ expressiveCodeConfig, markdownConfig, permalin
 				? [[remarkAutoImageGrid, markdownConfig.autoImageGrid]]
 				: []),
 			parseDirectiveNode,
+			remarkCodeNotes,
 			remarkMermaid,
 			[remarkPlantuml, markdownConfig.plantuml],
 			remarkSectionize,

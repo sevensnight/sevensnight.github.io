@@ -70,6 +70,16 @@
 }
 
 /* 代码行号不可选，但行内容可选 */
+.expressive-code pre .ec-tail {
+  white-space: pre;
+  padding-inline: var(--ec-codePadInl, 1rem);
+  font: inherit;
+  color: inherit;
+}
+.expressive-code pre.wrap .ec-tail { white-space: pre-wrap; overflow-wrap: anywhere; }
+.expressive-code.collapsed pre .ec-tail { content-visibility: auto; }
+.expressive-code .frame > .code-note-marker[hidden] { display: none; }
+
 .expressive-code code span.line::before {
   user-select: none;
 }

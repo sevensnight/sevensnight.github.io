@@ -12,16 +12,8 @@ import type { RepeatMode, Song } from "@/components/widgets/music-player/types";
 import { musicPlayerConfig } from "@/config";
 import { resolveAssetUrl } from "@/utils/asset-url";
 import { connectMediaSession } from "./now-playing";
-
-const queueKey = [
-	"blog:music",
-	musicPlayerConfig.mode,
-	musicPlayerConfig.server,
-	musicPlayerConfig.type,
-	musicPlayerConfig.id,
-].join(":");
-
-export const favoritesKey = queueKey + ":favorites";
+import { queueKey } from "@/components/widgets/music-player/queue-key";
+export { favoritesKey } from "@/components/widgets/music-player/queue-key";
 
 // Signed Meting URLs expire. Persist a stable song identity, never a download URL.
 export function trackKey(song: Song): string {

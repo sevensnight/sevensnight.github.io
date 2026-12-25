@@ -31,3 +31,8 @@ article .expressive-code { margin-block: 1.3rem; }
 article [data-source-offset] { cursor: text; }
 article [data-source-offset]:hover:not(:has([data-source-offset]:hover)) { text-decoration-color: var(--primary); }
 article .offline-image { display: block; color: inherit; font-size: .875em; }
+html:root.layout-audit { scrollbar-width: none; }
+html:root.layout-audit body { padding-inline: 0; margin-inline: auto; width: var(--audit-column); }
+html:root.layout-audit article.custom-md { font-size: var(--reader-size); line-height: 1.75; font-family: var(--font-sans); }
+.layout-audit .layout-target { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 4px; }
+.layout-audit .table-wrapper { overflow-x: auto; }

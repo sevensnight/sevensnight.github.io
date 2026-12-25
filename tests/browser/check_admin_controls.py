@@ -28,7 +28,7 @@ const tracks = Array.from({length: 51}, (_, i) => ({
 }));
 writeFileSync(join(root, 'public/music/playlist.json'),
   JSON.stringify({version: 1, playlistId: musicPlayerConfig.id, tracks}));
-const server = createEditor(root, () => { throw Error('测试禁用联网刷新'); });
+const server = createEditor(root, () => { throw Error('测试禁用联网刷新'); }, { backupDirectory: process.argv[2] });
 server.listen(0, '127.0.0.1', () => console.log(server.address().port));
 process.stdin.resume();
 process.stdin.on('end', () => process.exit(0));
@@ -36,12 +36,18 @@ process.stdin.on('end', () => process.exit(0));
 
 
 @contextmanager
-def temporary_editor():
+def temporary_editor(*, built_css=False):
     """Use only synthetic posts. Even a real form submission writes to the fixture."""
-    with TemporaryDirectory(prefix="mizuki-picker-") as folder:
+    with TemporaryDirectory(prefix="mizuki-picker-") as folder, TemporaryDirectory(prefix="mizuki-backups-") as backup:
         root = Path(folder)
         for name in ("src/content/posts", "public/music", "src/config"):
             (root / name).mkdir(parents=True)
+        if built_css:
+            dest = root / "dist/_astro"
+            dest.mkdir(parents=True)
+            for name in ("MainGridLayout", "Markdown", "expressive-code"):
+                css = next((ROOT / "dist/_astro").glob(name + ".*.css"))
+                copyfile(css, dest / css.name)
         for file in ("src/data/friends.ts", "public/favicon/avatar-64.png"):
             (root / file).parent.mkdir(parents=True, exist_ok=True)
             copyfile(ROOT / file, root / file)
@@ -52,7 +58,7 @@ def temporary_editor():
             (root / f"src/content/posts/example-{i}.md").write_text(
                 f"---\ntitle: 样例{i}\npublished: 2025-09-2{i}\ncategory: {category}\n"
                 f"series: 旅行随记\nseriesOrder: {i+1}\n---\n示例正文\n", encoding="utf-8")
-        command = ["node", "--experimental-strip-types", "--input-type=module", "-e", START, str(root)]
+        command = ["node", "--experimental-strip-types", "--input-type=module", "-e", START, str(root), backup]
         with Popen(command, cwd=ROOT, stdin=PIPE, stdout=PIPE, text=True) as server:
             try:
                 port = server.stdout.readline().strip()

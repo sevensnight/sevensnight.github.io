@@ -1,12 +1,12 @@
-import { iconButton } from "./studio.js";
+import { iconButton, syncArticleTheme } from "./studio.js";
 
 export function createPreview({ form, body, signal, render, showImage, edit }) {
 	const pane = form.querySelector(".preview-pane");
 	const quick = pane.querySelector(".preview");
 	const bar = pane.querySelector(".preview-bar");
 	const hint = form.querySelector("#hint");
-	const root = document.documentElement;
-	let full = false,
+	let noteController;
+	let full = /^ {0,3}:::code-notes\s*$/m.test(body.value),
 		sync = true,
 		device = "desktop",
 		generation = 0,
@@ -14,7 +14,6 @@ export function createPreview({ form, body, signal, render, showImage, edit }) {
 	let frame,
 		loading,
 		doc,
-		observer,
 		applying,
 		running = false,
 		queued = false;
@@ -64,20 +63,13 @@ export function createPreview({ form, body, signal, render, showImage, edit }) {
 		target.addEventListener("scroll", () => syncFrom(source), { signal, passive: true });
 	watch(body);
 	watch(quick);
-	function matchTheme() {
-		if (!doc) return;
-		const css = getComputedStyle(root);
-		doc.documentElement.style.setProperty("--hue", css.getPropertyValue("--hue"));
-		const dark = css.colorScheme === "dark";
-		doc.documentElement.classList.toggle("dark", dark);
-		doc.documentElement.dataset.theme = dark ? "github-dark" : "github-light";
-	}
 	// The source may wrap many times before the selected paragraph. Measure
 	// only on an explicit click, without disturbing native undo or the caret.
-	function locateSource(offset) {
+	function locateSource(offset, selectLine = false) {
 		if (body.hidden) edit();
 		body.focus({ preventScroll: true });
-		body.setSelectionRange(offset, offset);
+		const end = body.value.indexOf("\n", offset);
+		body.setSelectionRange(offset, selectLine ? (end < 0 ? body.value.length : end) : offset);
 		const css = getComputedStyle(body);
 		const mirror = document.createElement("textarea");
 		mirror.setAttribute("aria-hidden", "true");
@@ -119,13 +111,11 @@ export function createPreview({ form, body, signal, render, showImage, edit }) {
 				doc = frame.contentDocument;
 				if (!doc?.querySelector("article")) return reject(new Error("预览框架加载失败"));
 				watch(doc, doc.scrollingElement);
-				observer = new MutationObserver(matchTheme);
-				observer.observe(root, { attributes: true, attributeFilter: ["style", "data-theme"] });
-				matchMedia("(prefers-color-scheme: dark)").addEventListener("change", matchTheme, { signal });
-				matchTheme();
+				syncArticleTheme(doc, signal);
 				doc.addEventListener(
 					"click",
 					event => {
+						if (event.target.closest(".code-note-marker,.code-note-pop,.code-note-row.is-linked")) return;
 						const anchor = event.target.closest("[data-source-offset]");
 						if (!anchor || !doc.getSelection().isCollapsed || doc.articleSource !== body.value) return;
 						const offset = Number(anchor.dataset.sourceOffset);
@@ -163,7 +153,14 @@ export function createPreview({ form, body, signal, render, showImage, edit }) {
 				const css = doc.querySelector("#ec");
 				if (result.styles && css.textContent !== result.styles) css.textContent = result.styles;
 			}
+			noteController?.abort();
 			area.innerHTML = result.html || "<p>还没有正文</p>";
+			if (full && area.querySelector("aside.code-notes")) {
+				const { mountCodeNotes } = await import("./code-notes.js");
+				if (!active()) return;
+				noteController = new AbortController();
+				mountCodeNotes(area, noteController.signal);
+			}
 			for (const img of area.querySelectorAll("img[data-image]")) void showImage(img, img.dataset.image);
 			scroll.scrollTop = top;
 			applying = undefined;
@@ -202,10 +199,10 @@ export function createPreview({ form, body, signal, render, showImage, edit }) {
 	signal.addEventListener(
 		"abort",
 		() => {
-			observer?.disconnect();
+			noteController?.abort();
 			cancelAnimationFrame(request);
 		},
 		{ once: true },
 	);
-	return { refresh };
+	return { refresh, locateSource };
 }

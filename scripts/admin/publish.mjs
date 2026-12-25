@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { EditorError, ensure, revision, safe, text } from "./files.mjs";
 import { inventory } from "./resources.mjs";
-import { postIssues } from "./posts.mjs";
+import { getPost, postIssues, publicPostBody } from "./posts.mjs";
 import { articleReferences } from "./references.mjs";
 
 const run = promisify(execFile);
@@ -333,6 +333,23 @@ export function createPublisher(root) {
 					expires: Date.now() + 300000,
 				};
 				return { operation, ...details, token, branch: state.branch, issues: postIssues(root).issues };
+			}
+			case "publishLayout": {
+				const { path } = input;
+				ensure(pending && pending.expires > Date.now() && pending.token === input.token &&
+					typeof path === "string" && /^src\/content\/posts\/.+\.md$/i.test(path) && !policy(path),
+					"预览已失效，请重新核对", 409);
+				if (pending.operation === "push") {
+					// The worktree can differ from the commit about to be pushed.
+					ensure(pending.files.includes(path), "此文章不在待推送列表中");
+					if (!optional(root, "ls-tree", pending.head, "--", path)) return { source: null };
+					return { source: publicPostBody(git(root, "cat-file", "blob", pending.head + ":" + path)) };
+				}
+				const row = pending.rows.find(row => row.path === path);
+				ensure(row && !row.reason, "此文章不在待提交列表中");
+				if (row.status.includes("D")) return { source: null };
+				const post = getPost(root, path.slice("src/content/posts/".length));
+				return { source: post.data.draft ? null : post.body };
 			}
 			case "publishApply": {
 				ensure(

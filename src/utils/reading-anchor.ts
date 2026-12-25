@@ -1,3 +1,6 @@
+import { parseCodeAnchor } from "./reading-key.mjs";
+export { parseCodeAnchor };
+
 // Code blocks in a published article are fixed. Count duplicates once, even
 // when the reader selects lines or searches all blocks many times.
 const occurrences = new WeakMap<Element, number>();
@@ -30,18 +33,6 @@ export function codeTarget(body: HTMLElement, anchor: string) {
 	const n = Number(block.dataset.codeLineCount);
 	if (end > n) return;
 	return { block, frame, start, end };
-}
-
-export function parseCodeAnchor(hash: string) {
-	const parts = /^#?code-([a-z\d]{1,8})(?:-([1-9]\d{0,4}))?-L([1-9]\d{0,6})(?:-L([1-9]\d{0,6}))?$/.exec(
-		hash,
-	);
-	if (!parts) return;
-	const [, key, occurrence, first, last] = parts;
-	const start = Number(first);
-	const end = Number(last || first);
-	if (end < start) return;
-	return { key, index: Number(occurrence || 1) - 1, start, end };
 }
 
 export function publicArticle(element: Element) {

@@ -239,6 +239,11 @@ test("publish plans bind versions and preserve unrelated staged files", async t 
 	assert.equal(diff.before, contents);
 	assert.equal(diff.after, contents + "2");
 	const first = await plan();
+	const layout = (path, token = first.token) => action({ action: "publishLayout", path, token });
+	assert.ok((await layout(postPath)).source.endsWith("2"));
+	await assert.rejects(layout(postPath, "expired"), /失效/);
+	await assert.rejects(layout("src/content/posts/other/index.md"), /待提交/);
+	await assert.rejects(layout("src/content/posts/../other/index.md"));
 	const apply = ({ token }) =>
 		action({ action: "publishApply", operation: "commit", token, confirm: true });
 	await assert.rejects(action({ action: "publishApply", operation: "commit", token: first.token }));
@@ -272,6 +277,11 @@ test("push review checks every outgoing commit even when a sensitive file was re
 	const plan = await review();
 	assert.deepEqual(plan.files, [postPath]);
 	assert.equal(plan.hashes.length, 1);
+	write(postPath, contents + "unpublished");
+	const check = await publish({ action: "publishLayout", path: postPath, token: plan.token });
+	assert.ok(check.source.endsWith("a"));
+	assert.ok(!check.source.includes("unpublished"));
+	write(postPath, contents + "a");
 	write("src/data/example.txt", ["password", "sample-value"].join(": "));
 	git("add", "--", "src/data/example.txt");
 	git("commit", "-qm", "fixture");

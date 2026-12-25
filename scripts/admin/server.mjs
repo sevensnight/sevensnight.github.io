@@ -18,9 +18,11 @@ const assets = new Map([
 	["/", ["index.html", "text/html"]],
 	["/style.css", ["style.css", "text/css"]],
 	["/admin.js", ["admin.js", "text/javascript"]],
+	["/code-note-edit.js", ["code-note-edit.js", "text/javascript"]],
+	["/code-notes.js", ["../../src/scripts/code-notes.js", "text/javascript"]],
 	["/pickers.js", ["pickers.js", "text/javascript"]],
 	["/studio.css", ["studio.css", "text/css"]],
-	...["studio", "drafts", "preview", "resources", "publish"].map(name => ["/" + name + ".js", [name + ".js", "text/javascript"]]),
+	...["studio", "drafts", "data", "typography", "layout-measure", "preview", "resources", "publish"].map(name => ["/" + name + ".js", [name + ".js", "text/javascript"]]),
 	["/palette.js", ["palette.js", "text/javascript"]],
 	["/theme-worker.js", ["theme-worker.js", "text/javascript"]],
 ]);
@@ -32,7 +34,7 @@ const iconNames = [
 	"edit-outline", "bookmark-outline", "star", "drafts-outline", "queue-music", "folder-outline", "calendar-month-outline",
 	"sync", "check", "check-circle", "error-outline", "cloud-upload-outline", "description-outline",
 	"edit-note", "vertical-split-outline", "visibility-outline", "tune", "format-h2", "format-bold", "format-italic",
-	"format-list-bulleted", "format-quote", "code", "link", "image-outline",
+	"format-list-bulleted", "format-quote", "code", "add-comment-outline", "link", "image-outline",
 	"history", "settings-backup-restore", "delete-outline", "save-as-outline", "lock-person-outline",
 	"inventory-2-outline", "folder-open-outline", "file-present-outline", "image-search-outline",
 	"compare-arrows", "open-in-new", "download", "arrow-forward", "keyboard-arrow-right",
@@ -86,13 +88,18 @@ function checkChanges(root) {
 	return report;
 }
 
-function workspace(root, refresh, server) {
+function workspace(root, refresh, server, backupDirectory) {
 	let pending;
+	let backups;
 	let media;
 	let publisher;
 	server.once("close", () => publisher?.close());
 	let refreshing = false;
 	return async input => {
+		if (typeof input?.action === "string" && input.action.startsWith("backup")) {
+			backups ??= (await import("./draft-backups.mjs")).createDraftBackups(root, backupDirectory);
+			return backups(input);
+		}
 		if (typeof input?.action === "string" && input.action.startsWith("publish")) {
 			publisher ??= (await import("./publish.mjs")).createPublisher(root);
 			return publisher(input);
@@ -107,7 +114,7 @@ function workspace(root, refresh, server) {
 			case "linkedTitles": return linkedTitles(root,input.id);
 			case "savePost": return savePost(root, input);
 			case "preview": return input.full
-				? (await import("./render.mjs")).renderArticle(root, input.body) : preview(input.body);
+				? (await import("./render.mjs")).renderArticle(root, input.body, input.checkLayout === true) : preview(input.body);
 			case "postImage": return postThumbnail(root, input);
 			case "list": return listTable(root, input.kind);
 			case "saveItem": return saveItem(root, input);
@@ -164,7 +171,7 @@ async function jsonBody(request) {
 	}
 }
 
-export function createEditor(directory, refresh = collectFreeTracks) {
+export function createEditor(directory, refresh = collectFreeTracks, { backupDirectory } = {}) {
 	const root = realpathSync.native(directory);
 	const token = randomBytes(32).toString("hex");
 	const icons = sprite();
@@ -239,7 +246,7 @@ export function createEditor(directory, refresh = collectFreeTracks) {
 			response.end(JSON.stringify({ error: error instanceof EditorError ? error.message : "本地文件格式或读写异常，请检查文件和权限" }));
 		}
 	});
-	const handle = workspace(root, refresh, server);
+	const handle = workspace(root, refresh, server, backupDirectory);
 	server.once("close", () => theme.close());
 	return server;
 }

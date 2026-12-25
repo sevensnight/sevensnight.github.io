@@ -51,6 +51,7 @@ export function articleAsset(root, url, response) {
 				read(join(katex, "katex.min.css")),
 				read(new URL("../../src/styles/katex.css", import.meta.url)).replace(/^@import .*;/, ""),
 				read(new URL("article-frame.css", import.meta.url)),
+				read(new URL("../../src/styles/code-notes.css", import.meta.url)),
 			].join("\n"),
 		);
 	}

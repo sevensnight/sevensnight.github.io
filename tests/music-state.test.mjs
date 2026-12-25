@@ -15,6 +15,9 @@ const modules = {
 };
 const hooks = registerHooks({
 	resolve(specifier, context, next) {
+		if (specifier === "@/components/widgets/music-player/queue-key")
+			return next("../components/widgets/music-player/queue-key.ts", context);
+		if (specifier === "../../../config/musicConfig") specifier = "@/config";
 		if (specifier === "@/components/widgets/music-player/playlist-source")
 			return next("../components/widgets/music-player/playlist-source.ts", context);
 		if (specifier === "@/utils/music-catalog")
@@ -24,9 +27,13 @@ const hooks = registerHooks({
 		return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(modules[specifier]) };
 	},
 });
-const { musicPlayerStore: store } = await import("../src/stores/musicPlayerStore.ts");
+const { musicPlayerStore: store, favoritesKey } = await import("../src/stores/musicPlayerStore.ts");
 const { musicPlayerConfig: config } = await import("@/config");
 hooks.deregister();
+
+test("播放器与阅读备份沿用原歌单的收藏键", () => {
+	assert.equal(favoritesKey, ["blog:music", config.mode, config.server, config.type, config.id, "favorites"].join(":"));
+});
 
 test("歌单只请求一次，播放前不读音频，进度事件复用只读曲目列表", async (t) => {
 	globalThis.window = new EventTarget();

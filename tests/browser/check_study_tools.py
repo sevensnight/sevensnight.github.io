@@ -35,12 +35,18 @@ def article_shell():
         raise AssertionError("Article body not found")
 
     def block(key, n, language):
+        # Only the first ten lines are highlighted on load. Intentionally
+        # omit the palette so the plain-text recovery path is exercised.
+        values = ["findSunrise()" if i == n - 3 else f"day = {i}" for i in range(1, n + 1)]
         lines = "".join(f'<div class="ec-line"><div class="gutter"><div class="ln">{i}</div></div>'
-                        f'<div class="code">{"findSunrise()" if i == n - 3 else f"day = {i}"}</div></div>'
-                        for i in range(1, n + 1))
-        return (f'<div class="expressive-code" data-code-key="{key}" data-code-line-count="{n}">'
+                        f'<div class="code">{value}</div></div>'
+                        for i, value in enumerate(values[:10], 1))
+        tail = "\n".join(values[10:])
+        return (f'<div class="expressive-code" data-code-key="{key}" data-code-line-count="{n}" '
+                'data-collapse-preview style="--code-collapse-preview-lines:10">'
                 f'<figure class="frame" data-language="{language}"><pre class="wrap"><code>'
-                f'{lines}</code></pre></figure></div>')
+                f'{lines}<div class="ec-tail" data-ec-start="11" data-ec-numbered="1">{tail}</div>'
+                '</code></pre></figure></div>')
 
     content = (
         '<section class="markdown-section"><h2 id="walk">清晨的散步</h2>'
@@ -136,12 +142,17 @@ def check(browser, base, width, height, shots):
     q(".study-panel input[type=search]").fill("findSunrise")
     expect(q(".study-options")).to_have_count(2)
     expect(q(".study-row").first).to_contain_text("117")
+    expect(q('[data-code-key="dawn1"] .ec-line')).to_have_count(10)
+    expect(q('[data-code-key="evening2"] .ec-line')).to_have_count(10)
     snapshot("search")
     q(".study-open").first.click()
     expect(q('[data-code-key="dawn1"] .line-picked')).to_have_count(1)
     page.wait_for_timeout(250)
     assert page.url.endswith("#code-dawn1-L117"), urlsplit(page.url).fragment
     frame = q('[data-code-key="dawn1"]')
+    expect(frame.locator(".ec-line")).to_have_count(120)
+    expect(frame.locator(".line-picked .code")).to_have_text("findSunrise()")
+    expect(q('[data-code-key="evening2"] .ec-line')).to_have_count(10)
     assert "collapsed" not in frame.get_attribute("class").split()
     assert frame.locator(".line-picked").evaluate("n=>n.getBoundingClientRect().top>0&&n.getBoundingClientRect().top<innerHeight")
     frame.locator(".gutter").nth(118).click(modifiers=["Shift"])
@@ -266,6 +277,23 @@ def check(browser, base, width, height, shots):
     page.goto(base+"/MT19937/",wait_until="networkidle")
     assert not q('.reading-tools [data-study],.study-panel,.study-float').count()
     assert not page.evaluate("localStorage.getItem('reading:/MT19937/')")
+    if width in (1440, 390):
+        # The browser can scroll the raw pre before JS runs or select a
+        # single match after hydration. Do not expand any other block.
+        for fragment in ("#:~:text=findSunrise", ""):
+            page.goto("about:blank")
+            page.goto(base+ARTICLE+fragment, wait_until="networkidle")
+            if not fragment:
+                assert page.evaluate("window.find('findSunrise')")
+            expect(frame.locator(".ec-line")).to_have_count(120)
+            expect(frame.locator(".ec-line").nth(116)).to_be_in_viewport()
+            if not fragment:
+                assert page.evaluate("window.getSelection().toString() === 'findSunrise'")
+            expect(q('[data-code-key="evening2"] .ec-line')).to_have_count(10)
+        page.emulate_media(media="print")
+        page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+        expect(q(".ec-tail")).to_have_count(0)
+        expect(q('[data-code-key="evening2"] .ec-line')).to_have_count(45)
     assert not errors,errors
     page.close()
     print("Study tools",width,"passed",flush=True)

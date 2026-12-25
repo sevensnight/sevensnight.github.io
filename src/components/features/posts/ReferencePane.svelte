@@ -65,6 +65,7 @@ function move(e: PointerEvent) {
 
 function close() {
 	if (pane.contains(document.activeElement)) anchor.focus({ preventScroll: true });
+	if (pinned) document.dispatchEvent(new Event("reference:close"));
 	dismiss();
 }
 
@@ -102,6 +103,7 @@ async function choose(entry?: ReadingEntry, hash = "") {
 function togglePin() {
 	if (pinned) return close();
 	pinned = true;
+	document.dispatchEvent(new Event("reference:pin"));
 	clearTimeout(timer);
 	document.querySelector("[data-compare]")?.setAttribute("aria-expanded", "true");
 	void tick().then(() => {

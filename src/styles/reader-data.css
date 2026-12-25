@@ -1,0 +1,49 @@
+/* Fetched with the import dialog, never on a normal article visit. */
+dialog.study-panel.reader-data { width: 44rem; height: min(40rem, 85dvh); }
+dialog.study-panel.reader-data:not([data-importing]) { height: fit-content; max-height: 85dvh; }
+dialog.study-panel.study-covered, dialog.study-panel.study-covered::backdrop { visibility: hidden; }
+.reader-data > .data-body { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.reader-data .data-intro, .reader-data .data-status, .reader-data small { color: var(--study-mute); font-size: .86rem; line-height: 1.65; }
+.reader-data .data-intro { max-width: 38em; margin-bottom: .95rem; }
+.reader-data .data-status { padding-block: .5rem; color: var(--btn-content); overflow-wrap: anywhere; }
+.reader-data .data-status:empty { display: none; }
+.reader-data .data-groups { display: grid; border-block: 1px solid var(--line-divider); }
+.reader-data .data-groups label { display: flex; justify-content: flex-start; align-items: center; padding: .82rem .1rem; gap: .72rem; cursor: pointer; margin: 0; }
+.reader-data .data-groups label + label { border-top: 1px solid var(--line-divider); }
+.reader-data .data-groups label > span { margin-right: auto; }
+.reader-data .data-groups input { margin: 0; flex: none; accent-color: var(--primary); width: 1.08rem; height: 1.08rem; }
+.reader-data .data-groups b { background: var(--study-tint); color: var(--btn-content); border-radius: .6rem; min-width: 2rem; text-align: center; padding: .1rem .55rem; font-size: .92rem; }
+.reader-data .data-groups.compact { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding-block: .52rem; }
+.reader-data .data-groups.compact label { font-size: .87rem; padding-block: .22rem; border: 0; gap: .4rem; }
+.reader-data .data-groups.compact label > b { display: none; }
+.reader-data .data-groups:not(.compact) label { display: grid; grid-template-columns: auto 1fr auto; }
+.reader-data .data-groups:not(.compact) label > span { justify-self: start; }
+.reader-data .data-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .45rem; margin: .9rem 0; }
+.reader-data .data-stats button { flex-direction: column; background: var(--study-tint); font-size: .84rem; padding: .72rem .25rem; }
+.reader-data .data-stats button b { line-height: 1; font-size: 1.5rem; }
+.reader-data .data-stats [aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--primary); }
+.reader-data .data-row { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .8rem; padding: .85rem .1rem; border-top: 1px solid var(--line-divider); }
+.reader-data .data-row > div { min-width: 0; overflow-wrap: anywhere; }
+.reader-data .data-row p { white-space: pre-wrap; font-size: .92rem; }
+.reader-data .data-row small { color: var(--btn-content); }
+.reader-data .data-row strong { font-weight: 600; display: block; }
+.reader-data .data-row .study-select { max-width: 9.5rem; }
+.reader-data .data-row .study-select select { min-width: 8.1rem; padding-right: 1.6rem; font-family: inherit; }
+.reader-data .data-diff { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); overflow-wrap: anywhere; gap: .6rem; margin-top: .6rem; }
+.reader-data .data-diff p { padding: .6rem .8rem; background: var(--study-tint); border-radius: .8rem; max-height: 10rem; overflow: auto; }
+.reader-data .data-diff small { display: block; }
+.reader-data footer { flex-wrap: wrap; }
+.reader-data footer button { font-size: .91rem; padding: .6rem .95rem; }
+.reader-data .data-primary { background: var(--btn-regular-bg); margin-left: auto; }
+.reader-data button:disabled { opacity: .52; cursor: default; }
+.reader-data .data-empty { color: var(--study-mute); padding: 1.2rem 0; }
+.reader-data .data-help { display: block; margin-block: 1rem; }
+@media (max-width: 560px) {
+	dialog.study-panel.reader-data { max-height: 92dvh; height: 86dvh; }
+	.reader-data[data-importing] .data-intro { display: none; }
+	.reader-data .data-row, .reader-data .data-diff { grid-template-columns: minmax(0,1fr); gap: .4rem; }
+	.reader-data .data-stats button { font-size: .78rem; }
+	.reader-data .data-row .study-select { max-width: none; }
+	.reader-data .data-stats { gap: .25rem; }
+	.reader-data footer button { padding: .55rem .65rem; }
+}

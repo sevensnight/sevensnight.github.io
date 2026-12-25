@@ -7,56 +7,88 @@ export function hashTarget(hash = location.hash): HTMLElement | null {
 	}
 }
 
-// A jump started before web fonts arrive uses the fallback font's line
-// breaks. Let the browser finish scrolling before checking the destination.
+// One pending destination per article. Recheck after actual layout changes,
+// never in a scroll listener. Input immediately releases the viewport.
+const activeJumps = new WeakMap<HTMLElement, () => void>();
+export function isAligning(body: HTMLElement) {
+	return activeJumps.has(body);
+}
+
+export function stabilizeReadingTarget(
+	body: HTMLElement,
+	signal: AbortSignal,
+	correct: () => void,
+	smooth = false,
+) {
+	activeJumps.get(body)?.();
+	if (signal.aborted || !body.isConnected) return;
+	const guard = new AbortController();
+	const options = { signal: guard.signal };
+	let frame = 0;
+	let last = window.scrollY;
+	let still = 0;
+	let moving = smooth;
+	const cancel = () => {
+		if (guard.signal.aborted) return;
+		guard.abort();
+		clearTimeout(timeout);
+		cancelAnimationFrame(frame);
+		changes.disconnect();
+		signal.removeEventListener("abort", cancel);
+		activeJumps.delete(body);
+	};
+	function settle() {
+		frame = 0;
+		if (guard.signal.aborted || !body.isConnected) return cancel();
+		if (document.documentElement.classList.contains("is-changing")) return;
+		if (moving) {
+			const y = window.scrollY;
+			still = Math.abs(last - y) < 0.5 ? still + 1 : 0;
+			last = y;
+			if (still < 3) return schedule();
+			moving = false;
+		}
+		correct();
+	}
+	function schedule() {
+		if (!frame && !guard.signal.aborted) frame = requestAnimationFrame(settle);
+	}
+	const changes = new ResizeObserver(schedule);
+	changes.observe(body);
+	const post = body.closest("#post-container");
+	if (post) changes.observe(post);
+	const timeout = window.setTimeout(cancel, 8000);
+	activeJumps.set(body, cancel);
+	signal.addEventListener("abort", cancel, { once: true });
+	document.addEventListener("swup:visit:start", cancel, options);
+	for (const type of ["pointerdown", "wheel", "keydown", "touchstart", "popstate"]) {
+		window.addEventListener(type, cancel, { ...options, capture: true, passive: true });
+	}
+	for (const type of ["swup:visit:end", "swup:visit:abort", "codeBlockToggle", "article:measured"]) {
+		document.addEventListener(type, schedule, options);
+	}
+	body.addEventListener("load", schedule, { ...options, capture: true });
+	document.fonts.addEventListener("loadingdone", schedule, options);
+	void document.fonts.ready.then(schedule);
+	schedule();
+	return cancel;
+}
+
 export function alignLinkedHeading(
 	body: HTMLElement,
 	signal: AbortSignal,
 	clicked?: HTMLElement,
 ) {
 	const heading = clicked ?? hashTarget();
-	if (signal.aborted || !heading?.matches("h1,h2,h3,h4,h5,h6") || !body.contains(heading)) return;
-	const activity = new AbortController();
-	let frame = 0;
-	const cancel = () => {
-		activity.abort();
-		cancelAnimationFrame(frame);
-		signal.removeEventListener("abort", cancel);
-	};
-	signal.addEventListener("abort", cancel, { once: true });
-	document.addEventListener("swup:visit:start", cancel, { signal: activity.signal });
-	for (const type of ["pointerdown", "wheel", "keydown", "touchstart", "popstate"]) {
-		window.addEventListener(type, cancel, {
-			signal: activity.signal,
-			passive: true,
-			capture: true,
-		});
-	}
-	frame = requestAnimationFrame(async () => {
-		await document.fonts.ready;
-		if (activity.signal.aborted) return;
-		let previous = window.scrollY;
-		let still = 0;
-		const settle = () => {
-			// Also works when reduced motion or an already-visible destination
-			// means no scrollend event is dispatched.
-			const y = window.scrollY;
-			still = previous === y ? still + 1 : 0;
-			previous = y;
-			if (clicked && still < 2) {
-				frame = requestAnimationFrame(settle);
-				return;
-			}
-			cancel();
-			if (!heading.isConnected || (!clicked && hashTarget() !== heading)) return;
-			const top = heading.getBoundingClientRect().top;
-			if (top < 60 || top > 145) {
-				heading.scrollIntoView({ block: "start", behavior: "instant" });
-			}
-		};
-		frame = requestAnimationFrame(settle);
-	});
-	return cancel;
+	if (!heading?.matches("h1,h2,h3,h4,h5,h6") || !body.contains(heading)) return;
+	return stabilizeReadingTarget(body, signal, () => {
+		if (!heading.isConnected || (!clicked && hashTarget() !== heading)) return;
+		const top = heading.getBoundingClientRect().top;
+		const margin = parseFloat(getComputedStyle(heading).scrollMarginTop) || 88;
+		// TOC buttons use an 80px offset, anchors use the heading's CSS margin.
+		if (Math.abs(top - margin) > 10)
+			heading.scrollIntoView({ block: "start", behavior: "instant" });
+	}, !!clicked);
 }
 
 // Let Swup finish replacing the article. A same-page hash may instead be

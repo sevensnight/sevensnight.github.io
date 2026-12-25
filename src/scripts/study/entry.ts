@@ -125,11 +125,21 @@ export function mountStudy(
 		if (!value && !/^(?:code-|passage-|figure-|math-|equation-\d+$|cite-)/.test(anchor)) return;
 		const visit = new AbortController();
 		active = visit;
+		// A slow dynamic import must not pull the viewport back after input.
+		const interrupt = () => visit.abort();
+		const gestures = ["pointerdown", "wheel", "keydown", "touchstart", "popstate"];
+		for (const type of gestures)
+			window.addEventListener(type, interrupt, {
+				signal: visit.signal, passive: true, capture: true,
+			});
 		const { follow } = await import("./locations");
 		if (signal.aborted || id !== jump || visit.signal.aborted) return;
 		dismissResume();
 		requestAnimationFrame(() => {
 			if (signal.aborted || visit.signal.aborted || id !== jump) return;
+			// follow() takes over scroll cancellation. Its highlight can remain
+			// visible as the reader scrolls through the destination.
+			for (const type of gestures) window.removeEventListener(type, interrupt, true);
 			if (!follow(body, anchor, visit.signal)) {
 				void import("./notes").then(m => m.message("原文位置已变化，请在本文索引中重新定位。"));
 				return;
